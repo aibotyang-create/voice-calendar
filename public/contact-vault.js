@@ -10,6 +10,7 @@ export function initContactVault({host,getData}){
    const blob=await owner.documentBlob(entry);if(mine!==revision||getData().store!==owner)return;
    preview.lastElementChild.remove();
    if(entry.source==='note'||entry.source==='generated'||entry.mime?.startsWith('text/')){const text=entry.source==='note'||entry.source==='generated'?String(entry.content||''):await blob.text();if(mine!==revision||getData().store!==owner)return;markdown(text.slice(0,200000));}
+   else if(entry.mime?.startsWith('audio/')){url=URL.createObjectURL(blob);const audio=el('audio','recording-player');audio.controls=true;audio.src=url;audio.preload='metadata';preview.append(audio);}
    else if(entry.mime?.startsWith('image/')){url=URL.createObjectURL(blob);const img=el('img');img.src=url;img.alt=entry.title||entry.filename;preview.append(img);}
    else if(entry.mime==='application/pdf'){url=URL.createObjectURL(blob);const frame=el('iframe');frame.src=url;frame.title=entry.title||entry.filename;frame.setAttribute('sandbox','');preview.append(frame);}
    else if(/^[-\w]{10,200}$/.test(entry.driveFileId||'')){const frame=el('iframe');frame.src='https://drive.google.com/file/d/'+encodeURIComponent(entry.driveFileId)+'/preview';frame.title=entry.title||entry.filename;frame.setAttribute('sandbox','allow-scripts allow-same-origin');preview.append(frame);}

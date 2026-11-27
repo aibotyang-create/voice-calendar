@@ -1,9 +1,10 @@
+import {documentPayload,validateDocumentPayload} from './vault-validation.js';
 import {workspaceLockEnabled} from './workspace-lock.js';
 import {fileInfo,validDay} from './vault-data.js';
 import {createDriveFiles} from './drive-files.js';
 export function createVaultStore(fs,db,root,accessToken){
   const drive=createDriveFiles(accessToken,root[1]),doc=id=>fs.doc(db,...root,'documents',id),attempts=new Map(),pendingUploads=new Map();
-  async function save(entry,blob){const {id,...data}=entry,uploaded=await drive.save(blob,{filename:data.filename,mime:data.mime,date:data.date,entryId:id,updateFileId:entry.driveFileId||pendingUploads.get(id)||''});pendingUploads.set(id,uploaded.id);try{await fs.setDoc(doc(id),{...data,storagePath:'',driveFileId:uploaded.id,driveViewLink:uploaded.url,updatedAt:fs.serverTimestamp()});}catch(e){const error=await documentSaveError(e);error.driveFileId=uploaded.id;error.driveViewLink=uploaded.url;throw error;}pendingUploads.delete(id);return {...entry,driveFileId:uploaded.id,driveViewLink:uploaded.url};}
+  async function save(entry,blob){const id=entry.id,data=validateDocumentPayload(documentPayload(entry)),uploaded=await drive.save(blob,{filename:data.filename,mime:data.mime,date:data.date,entryId:id,updateFileId:entry.driveFileId||pendingUploads.get(id)||''});pendingUploads.set(id,uploaded.id);try{const payload=validateDocumentPayload({...data,storagePath:'',driveFileId:uploaded.id,driveViewLink:uploaded.url},{drive:true});await fs.setDoc(doc(id),{...payload,updatedAt:fs.serverTimestamp()});}catch(e){if(e.archiveSaveError)throw e;const error=await documentSaveError(e);error.driveFileId=uploaded.id;error.driveViewLink=uploaded.url;throw error;}pendingUploads.delete(id);return {...entry,driveFileId:uploaded.id,driveViewLink:uploaded.url};}
   return {
     watchDocuments:(onData,onError)=>fs.onSnapshot(fs.query(fs.collection(db,...root,'documents'),fs.orderBy('date','desc'),fs.limit(500)),s=>onData(s.docs.map(d=>({...d.data(),id:d.id}))),onError),
     deleteDocument:async entry=>{if(entry.driveFileId)await drive.trash(entry.driveFileId,entry.id);await fs.updateDoc(doc(entry.id),{archived:true,updatedAt:fs.serverTimestamp()});},

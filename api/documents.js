@@ -1,0 +1,7 @@
+import {lockRequired,lockCookie,pinService} from '../server/workspace-session.js';
+import {serverFirebase} from '../server/firebase-admin.js';
+import {writeAuthorizedDocument} from '../server/document-write.js';
+export default async function handler(req,res){res.setHeader('Cache-Control','no-store');if(req.method!=='POST')return res.status(405).json({error:'POST 요청만 가능합니다.'});if(!lockRequired())return res.status(503).json({error:'서버 PIN 잠금 설정이 필요합니다.'});
+ try{if(!req.headers.origin||new URL(req.headers.origin).host!==req.headers.host)return res.status(403).json({error:'요청 출처를 확인해주세요.'});const cookie=lockCookie(req);if(!cookie)return res.status(401).json({error:'PIN을 먼저 확인해주세요.'});const idToken=String(req.headers.authorization||'').replace(/^Bearer /,'');if(!idToken)return res.status(401).json({error:'로그인 인증이 필요합니다.'});const body=typeof req.body==='string'?JSON.parse(req.body):req.body;if(!body||JSON.stringify(body).length>600000)return res.status(400).json({error:'문서 저장 데이터 크기를 확인해주세요.'});const session=await (await pinService()).inspect(cookie),{auth,db}=await serverFirebase(),{FieldValue}=await import('firebase-admin/firestore');return res.json(await writeAuthorizedDocument({auth,db,session,idToken,allowedEmail:process.env.ALLOWED_EMAIL,id:body.id,data:body.data,timestamp:()=>FieldValue.serverTimestamp()}));
+ }catch(e){return res.status(e.status||503).json({error:e.status?e.message:'보관함 서버 저장에 실패했어요. 서버의 Firebase 설정과 권한을 확인해야 합니다.'});}
+}

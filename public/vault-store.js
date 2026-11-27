@@ -1,8 +1,9 @@
+import {workspaceLockEnabled} from './workspace-lock.js';
 import {fileInfo,validDay} from './vault-data.js';
 import {createDriveFiles} from './drive-files.js';
 export function createVaultStore(fs,db,root,accessToken){
-  const drive=createDriveFiles(accessToken,root[1]),doc=id=>fs.doc(db,...root,'documents',id),attempts=new Map();
-  async function save(entry,blob){const {id,...data}=entry,uploaded=await drive.save(blob,{filename:data.filename,mime:data.mime,date:data.date,entryId:id,updateFileId:entry.driveFileId||''});try{await fs.setDoc(doc(id),{...data,storagePath:'',driveFileId:uploaded.id,driveViewLink:uploaded.url,updatedAt:fs.serverTimestamp()});}catch(e){throw Error('파일은 Drive에 저장됐지만 보관함 목록 저장에 실패했어요. 최신 Firestore 규칙을 게시하고 다시 시도해주세요.');}return {...entry,driveFileId:uploaded.id,driveViewLink:uploaded.url};}
+  const drive=createDriveFiles(accessToken,root[1]),doc=id=>fs.doc(db,...root,'documents',id),attempts=new Map(),pendingUploads=new Map();
+  async function save(entry,blob){const {id,...data}=entry,uploaded=await drive.save(blob,{filename:data.filename,mime:data.mime,date:data.date,entryId:id,updateFileId:entry.driveFileId||pendingUploads.get(id)||''});pendingUploads.set(id,uploaded.id);try{await fs.setDoc(doc(id),{...data,storagePath:'',driveFileId:uploaded.id,driveViewLink:uploaded.url,updatedAt:fs.serverTimestamp()});}catch(e){const error=await documentSaveError(e);error.driveFileId=uploaded.id;error.driveViewLink=uploaded.url;throw error;}pendingUploads.delete(id);return {...entry,driveFileId:uploaded.id,driveViewLink:uploaded.url};}
   return {
     watchDocuments:(onData,onError)=>fs.onSnapshot(fs.query(fs.collection(db,...root,'documents'),fs.orderBy('date','desc'),fs.limit(500)),s=>onData(s.docs.map(d=>({...d.data(),id:d.id}))),onError),
     deleteDocument:async entry=>{if(entry.driveFileId)await drive.trash(entry.driveFileId,entry.id);await fs.updateDoc(doc(entry.id),{archived:true,updatedAt:fs.serverTimestamp()});},
@@ -12,3 +13,5 @@ export function createVaultStore(fs,db,root,accessToken){
     documentBlob:async entry=>(entry.source==='generated'||entry.source==='note')?new Blob([entry.content],{type:'text/markdown;charset=utf-8'}):drive.blob(entry.driveFileId)
   };
 }
+
+export async function documentSaveError(error,{locked=workspaceLockEnabled(),request=fetch}={}){const code=String(error?.code||'unknown').replace(/^firestore\//,'');let reason;if(code==='permission-denied'||code==='unauthenticated'){let expired=false;if(locked)try{const response=await request('/api/lock',{credentials:'same-origin',cache:'no-store'});if(response.ok)expired=(await response.json()).unlocked===false;}catch{}reason=expired?'PIN 잠금 시간이 만료됐어요. PIN을 다시 확인한 뒤 저장해주세요.':'Firebase가 저장 권한을 거절했어요. 로그인 상태와 게시된 Firestore 규칙을 확인해야 합니다.';}else if(['unavailable','deadline-exceeded','cancelled'].includes(code))reason='Firebase 연결이 일시적으로 끊겼어요. 네트워크를 확인하고 다시 저장해주세요.';else if(code==='resource-exhausted')reason='Firebase 사용량 한도에 도달했어요.';else if(code==='invalid-argument')reason='보관함 저장 데이터 형식을 확인해야 합니다.';else reason='보관함 목록 저장 중 오류가 발생했어요.';return Object.assign(Error('Drive 파일은 저장됐지만 보관함 목록에는 반영되지 않았어요. '+reason+' ['+code+']'),{code});}

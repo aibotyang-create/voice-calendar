@@ -368,3 +368,5 @@ html[data-private-locked="true"] .shell,html[data-people-locked="true"] .people-
 .vault-audio-import,.recording-attachments{margin-top:20px;padding:16px;border:1px solid #dce5ef;border-radius:12px;background:#f9fbfd}.audio-import-heading{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.vault-audio-import progress{display:block;width:100%;height:8px;accent-color:#386aab}.vault-audio-import [hidden],.recording-attachments[hidden]{display:none!important}.audio-import-state{font-size:13px;color:#526a86;line-height:1.7}.recording-player{display:block;width:100%;margin:12px 0}.recording-attachments>p{overflow-wrap:anywhere;font-size:12px}.recording-attachments .text-button{margin-top:8px}
 
 @media print{.vault-audio-import,.recording-attachments{display:none!important}}
+
+.notebook-reader strong,.contact-vault-preview strong{font-weight:700}.notebook-reader em,.contact-vault-preview em{font-style:italic}.notebook-reader code,.contact-vault-preview code{font-family:ui-monospace,monospace;background:#f1f4f8;border-radius:4px;padding:1px 4px}

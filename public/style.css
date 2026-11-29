@@ -370,3 +370,7 @@ html[data-private-locked="true"] .shell,html[data-people-locked="true"] .people-
 @media print{.vault-audio-import,.recording-attachments{display:none!important}}
 
 .notebook-reader strong,.contact-vault-preview strong{font-weight:700}.notebook-reader em,.contact-vault-preview em{font-style:italic}.notebook-reader code,.contact-vault-preview code{font-family:ui-monospace,monospace;background:#f1f4f8;border-radius:4px;padding:1px 4px}
+
+/* Draft subtasks reserve the same grip/marker space as persisted child rows. */
+.notepad #todoList>.todo-draft,.notepad #todoList>.todo-scratch{padding-left:52px!important}
+.notepad #todoList>.todo-draft[data-outline-depth]:not([data-outline-depth="0"]),.notepad #todoList>.todo-scratch[data-outline-depth]:not([data-outline-depth="0"]){margin-left:calc(var(--todo-indent,22px) + 29px)!important;width:calc(100% - var(--todo-indent,22px) - 29px)!important;padding-left:21px!important;background-position:4px center!important}.notepad #todoList>.todo-draft[data-outline-depth]:not([data-outline-depth="0"])::placeholder,.notepad #todoList>.todo-scratch[data-outline-depth]:not([data-outline-depth="0"])::placeholder{color:#8b7951!important}

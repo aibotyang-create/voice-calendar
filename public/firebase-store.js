@@ -1,3 +1,4 @@
+import {setStoredTodoDone,completionParents} from './todo-completion.js';
 import {expenseEntry,expenseEventId} from './daily-expenses.js';
 import {MISSED_DISMISSAL_EVENT,saveMissedDismissal} from './missed-dismissals.js';
 import {BACKLOG_TODO_ORDER,isBacklogTodo,backlogTodo,SAVED_TODO_ORDER,isSavedTodo,savedTodoPatch,dismissedTodoPatch} from './todo-storage.js';
@@ -22,7 +23,7 @@ export async function prepareStore(config){
   const offContacts=fs.onSnapshot(fs.query(fs.collection(db,...root,'contacts'),fs.limit(500)),snapshot=>{contactsLoaded=true;contacts=snapshot.docs.map(doc=>({...doc.data(),id:doc.id}));report();},onError);
   const offTasks=fs.onSnapshot(fs.query(fs.collection(db,...root,'tasks'),fs.limit(1000)),snapshot=>{tasks=snapshot.docs.map(doc=>({...doc.data(),id:doc.id}));report();},onError);
   const offCategories=fs.onSnapshot(fs.query(fs.collection(db,...root,'categories'),fs.limit(50)),snapshot=>{categories=snapshot.docs.map(doc=>({...doc.data(),id:doc.id}));report();},onError);
-  let activeDay='',offTodos=()=>{};function insertLocalTodo(todo,ids){if(activeDay!==todo.date)return;const order=new Map(ids.map((id,i)=>[id,i]));todos=[...todos.filter(item=>item.id!==todo.id),todo].map(item=>order.has(item.id)?{...item,order:order.get(item.id)}:item);report();}
+  const pendingCompletion=new Set();let activeDay='',offTodos=()=>{};function insertLocalTodo(todo,ids){if(activeDay!==todo.date)return;const order=new Map(ids.map((id,i)=>[id,i]));todos=[...todos.filter(item=>item.id!==todo.id),todo].map(item=>order.has(item.id)?{...item,order:order.get(item.id)}:item);report();}
   return {
     ...createVaultStore(fs,db,root,accessToken,{getIdToken:()=>session.currentUser.getIdToken(true)}),
     save:async contact=>{const {id,...data}=contact;if(!data.tags?.length)delete data.tags;if(!data.intro)delete data.intro;if(!data.birthday)delete data.birthday;await fs.setDoc(fs.doc(db,...root,'contacts',id),{...data,updatedAt:fs.serverTimestamp()});},
@@ -33,7 +34,7 @@ export async function prepareStore(config){
     patchContact:async(id,changes)=>{const data={...changes};if('tags' in data&&!data.tags?.length)data.tags=fs.deleteField();if('intro' in data&&!data.intro)data.intro=fs.deleteField();if('birthday' in data&&!data.birthday)data.birthday=fs.deleteField();await fs.updateDoc(fs.doc(db,...root,'contacts',id),{...data,updatedAt:fs.serverTimestamp()});},
     task:async(id,eventId,label,done)=>fs.setDoc(fs.doc(db,...root,'tasks',id),{eventId,label,done,updatedAt:fs.serverTimestamp()}),
     category:async(category,previousName,people=[])=>{const changed=people.filter(p=>previousName&&previousName!==category.name&&p.category===previousName);if(changed.length>499)throw Error('한 번에 변경할 수 있는 인맥 수를 초과했어요.');const batch=fs.writeBatch(db);const {id,...data}=category;batch.set(fs.doc(db,...root,'categories',id),{...data,updatedAt:fs.serverTimestamp()});for(const p of changed)batch.update(fs.doc(db,...root,'contacts',p.id),{category:category.name,updatedAt:fs.serverTimestamp()});await batch.commit();},
-    watchDay:day=>{if(day===activeDay)return;activeDay=day;offTodos();todos=[];report();offTodos=fs.onSnapshot(fs.query(fs.collection(db,...root,'todos'),fs.where('date','==',day),fs.limit(300)),snapshot=>{if(day!==activeDay)return;todos=snapshot.docs.map(doc=>({...doc.data(),id:doc.id}));report();},onError);},
+    watchDay:day=>{if(day===activeDay)return;activeDay=day;offTodos();todos=[];report();offTodos=fs.onSnapshot(fs.query(fs.collection(db,...root,'todos'),fs.where('date','==',day),fs.limit(300)),snapshot=>{if(day!==activeDay)return;todos=snapshot.docs.map(doc=>({...doc.data(),id:doc.id}));report();for(const id of completionParents(todos,day)){if(pendingCompletion.has(id))continue;pendingCompletion.add(id);setStoredTodoDone(fs,db,root,id,true,{onlyIfDone:true}).catch(onError).finally(()=>pendingCompletion.delete(id));}},onError);},
     todo:async todo=>{const {id,...data}=todo;await fs.setDoc(fs.doc(db,...root,'todos',id),{...data,updatedAt:fs.serverTimestamp()});},
     watchExpenses:(date,onData,onError)=>fs.onSnapshot(fs.query(fs.collection(db,...root,'tasks'),fs.where('eventId','==',expenseEventId(date))),snapshot=>onData(snapshot.docs.map(doc=>({...doc.data(),id:doc.id}))),onError),
     saveExpense:async({id,date,title,amount})=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('지출 날짜를 확인해주세요.');const entry=expenseEntry(title,amount);await fs.setDoc(fs.doc(db,...root,'tasks',id.startsWith('expense-')?id:'expense-'+id),{eventId:expenseEventId(date),label:JSON.stringify(entry),done:false,updatedAt:fs.serverTimestamp()});},
@@ -46,7 +47,7 @@ export async function prepareStore(config){
     archiveTodo:id=>updateStoredTodoGroup(fs,db,root,id,group=>group.map(()=>savedTodoPatch())),
     dismissTodo:id=>fs.updateDoc(fs.doc(db,...root,'todos',id),{...dismissedTodoPatch(),updatedAt:fs.serverTimestamp()}),
     restoreTodo:(id,date)=>moveStoredTodo(fs,db,root,id,date,true),
-    patchTodoDone:(id,done)=>fs.updateDoc(fs.doc(db,...root,'todos',id),{done,updatedAt:fs.serverTimestamp()}),
+    patchTodoDone:(id,done)=>setStoredTodoDone(fs,db,root,id,done),
     patchTodoText:(id,text)=>fs.updateDoc(fs.doc(db,...root,'todos',id),{text,updatedAt:fs.serverTimestamp()}),
     moveTodo:(id,date)=>moveStoredTodo(fs,db,root,id,date),
     todosBatch:async entries=>{if(entries.length>300)throw Error('한 번에 최대 300개까지 기록할 수 있어요.');const batch=fs.writeBatch(db);for(const {id,...data} of entries)batch.set(fs.doc(db,...root,'todos',id),{...data,updatedAt:fs.serverTimestamp()});await batch.commit();},

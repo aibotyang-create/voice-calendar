@@ -1,3 +1,4 @@
+import {readPlainText} from './text-source.js';
 import {documentPayload,validateDocumentPayload} from './vault-validation.js';
 import {workspaceLockEnabled} from './workspace-lock.js';
 import {fileInfo,validDay} from './vault-data.js';
@@ -12,7 +13,7 @@ export function createVaultStore(fs,db,root,accessToken,{getIdToken}={}){
     deleteDocument:async entry=>{if(entry.driveFileId)await drive.trash(entry.driveFileId,entry.id);if(workspaceLockEnabled()&&getIdToken)await writeMetadata(entry.id,{...entry,archived:true});else await fs.updateDoc(doc(entry.id),{archived:true,updatedAt:fs.serverTimestamp()});},
     patchDocument:async(id,{date,contactId})=>{if(!validDay(date))throw Error('보관할 날짜를 확인해주세요.');if(workspaceLockEnabled()&&getIdToken){const snapshot=await fs.getDoc(doc(id));if(!snapshot.exists())throw Error('문서를 찾지 못했어요.');await writeMetadata(id,{...snapshot.data(),date,contactId});}else await fs.updateDoc(doc(id),{date,contactId,updatedAt:fs.serverTimestamp()});},
     saveDocument:async entry=>{if(!validDay(entry.date))throw Error('보관할 날짜를 선택해주세요.');return save(entry,new Blob([entry.content],{type:entry.mime}));},
-    uploadDocument:async(file,date,contactId='',id)=>{if(!validDay(date))throw Error('보관할 날짜를 선택해주세요.');const info=fileInfo(file),key=[info.filename,file.size,file.lastModified,date,contactId].join('|');if(!id){if(!attempts.has(key))attempts.set(key,crypto.randomUUID());id=attempts.get(key);}const content=/\.(txt|md|csv)$/i.test(info.filename)?(await file.text()).slice(0,60000):'';const result=await save({id,title:info.filename,filename:info.filename,date,contactId,source:'upload',storagePath:'',mime:info.mime,size:info.size,content,sourceIds:[],createdAt:Date.now(),archived:false},file);attempts.delete(key);return result;},
+    uploadDocument:async(file,date,contactId='',id)=>{if(!validDay(date))throw Error('보관할 날짜를 선택해주세요.');const info=fileInfo(file),key=[info.filename,file.size,file.lastModified,date,contactId].join('|');if(!id){if(!attempts.has(key))attempts.set(key,crypto.randomUUID());id=attempts.get(key);}const content=/\.(txt|md|csv)$/i.test(info.filename)?(await readPlainText(file,{maxCharacters:Infinity})).slice(0,60000):'';const result=await save({id,title:info.filename,filename:info.filename,date,contactId,source:'upload',storagePath:'',mime:info.mime,size:info.size,content,sourceIds:[],createdAt:Date.now(),archived:false},file);attempts.delete(key);return result;},
     documentBlob:async entry=>(entry.source==='generated'||entry.source==='note')?new Blob([entry.content],{type:'text/markdown;charset=utf-8'}):drive.blob(entry.driveFileId)
   };
 }

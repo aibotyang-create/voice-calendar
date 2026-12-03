@@ -1,3 +1,4 @@
+import {readPlainText} from './text-source.js';
 import {formatInlineMarkdown} from './markdown-inline.js';
 const el=(tag,cls,text)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node;};
 export function initContactVault({host,getData}){
@@ -10,7 +11,7 @@ export function initContactVault({host,getData}){
   try{
    const blob=await owner.documentBlob(entry);if(mine!==revision||getData().store!==owner)return;
    preview.lastElementChild.remove();
-   if(entry.source==='note'||entry.source==='generated'||entry.mime?.startsWith('text/')){const text=entry.source==='note'||entry.source==='generated'?String(entry.content||''):await blob.text();if(mine!==revision||getData().store!==owner)return;markdown(text.slice(0,200000));}
+   if(entry.source==='note'||entry.source==='generated'||entry.mime?.startsWith('text/')){const text=entry.source==='note'||entry.source==='generated'?String(entry.content||''):await readPlainText(blob,{maxCharacters:Infinity});if(mine!==revision||getData().store!==owner)return;markdown(text.slice(0,200000));}
    else if(entry.mime?.startsWith('audio/')){url=URL.createObjectURL(blob);const audio=el('audio','recording-player');audio.controls=true;audio.src=url;audio.preload='metadata';preview.append(audio);}
    else if(entry.mime?.startsWith('image/')){url=URL.createObjectURL(blob);const img=el('img');img.src=url;img.alt=entry.title||entry.filename;preview.append(img);}
    else if(entry.mime==='application/pdf'){url=URL.createObjectURL(blob);const frame=el('iframe');frame.src=url;frame.title=entry.title||entry.filename;frame.setAttribute('sandbox','');preview.append(frame);}

@@ -1,5 +1,5 @@
 export const AUDIO_EXTENSIONS=['mp3','m4a','wav','webm','ogg','flac','mp4','aac'];
-export const AUDIO_CHUNK_SECONDS=85,MAX_AUDIO_SECONDS=7200;
+export const AUDIO_CHUNK_SECONDS=85,MAX_AUDIO_SECONDS=9000;
 export function audioTimestamp(seconds){const total=Math.max(0,Math.floor(seconds)),h=Math.floor(total/3600),m=Math.floor(total/60)%60,s=total%60;return (h?h+':'+String(m).padStart(2,'0'):String(m).padStart(2,'0'))+':'+String(s).padStart(2,'0');}
 export function isRecordingSource(file){return isAudioFile(file)||/\.txt$/i.test(String(file?.name||''));}
 export function isAudioFile(file){return AUDIO_EXTENSIONS.includes(String(file.name||'').split('.').at(-1).toLowerCase());}

@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "kr.aiagentkorea.calendar",
+      "sha256_cert_fingerprints": [
+        "56:EC:E8:BF:ED:2C:34:79:CD:9E:0A:FC:F8:4A:19:91:44:B1:35:1A:33:71:D9:7E:88:B1:37:25:CF:D4:34:6A"
+      ]
+    }
+  }
+]

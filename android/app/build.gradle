@@ -1,0 +1,10 @@
+plugins { id 'com.android.application' }
+android {
+ namespace 'kr.aiagentkorea.calendar'
+ compileSdk 36
+ defaultConfig { applicationId 'kr.aiagentkorea.calendar'; minSdk 26; targetSdk 35; versionCode 1; versionName '1.0.0' }
+ signingConfigs { release { storeFile file(System.getenv('AI_ANDROID_KEYSTORE') ?: '../private-unconfigured.keystore'); storePassword System.getenv('AI_ANDROID_STORE_PASSWORD'); keyAlias 'ai-calendar'; keyPassword System.getenv('AI_ANDROID_KEY_PASSWORD') } }
+ buildTypes { release { minifyEnabled false; signingConfig signingConfigs.release } }
+}
+dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.6.2' }
+

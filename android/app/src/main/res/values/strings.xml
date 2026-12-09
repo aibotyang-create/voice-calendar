@@ -1,0 +1,4 @@
+<resources>
+ <color name="app_background">#F5F7FB</color>
+ <string name="asset_statements">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://aiagentkorea.vercel.app\"}}]</string>
+</resources>

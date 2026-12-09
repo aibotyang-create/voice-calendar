@@ -1,3 +1,4 @@
+import {createTabSession} from './tab-session.js';
 import {isMobileMode,rememberMobileMode,mobileCall,setMobileGrant} from './mobile-session.js';
 import {configureWorkspaceLock,workspaceUnlocked,workspaceLockEnabled,resetWorkspaceLock,requirePeoplePin,trustRegisteredDevice} from './workspace-lock.js';
 import {deleteCalendarEvent} from './calendar-delete.js';
@@ -12,7 +13,7 @@ const status=s=>$('status').textContent=s;
 const authenticated=()=>token&&Date.now()<expires&&workspaceUnlocked();
 function lock(value){busy=value;for(const id of ['submit','mic','save','discard','another','undo','connect']) $(id).disabled=value;$('mic').disabled=value||!recognition;}
 function clear(){history=[];draft=null;$('draft').hidden=true;$('success').hidden=true;$('text').value='';status('');}
-function sessionLost(){resetWorkspaceLock({revoke:!isMobileMode()});token='';expires=0;calendarRequest++;calendarEvents=[];eventPalette={};defaultCalendarColor={};colorMetadataLoaded=false;people.disconnect();$('connect').textContent='Google 계정 다시 연결 ↗';$('calendarStatus').textContent='Google 캘린더를 연결하면 일정이 표시됩니다.';renderCalendar();}
+function sessionLost(){tabConnectionVersion++;resetWorkspaceLock({revoke:false});token='';expires=0;calendarRequest++;calendarEvents=[];eventPalette={};defaultCalendarColor={};colorMetadataLoaded=false;people.disconnect();$('connect').textContent='Google 계정 다시 연결 ↗';$('calendarStatus').textContent='Google 캘린더를 연결하면 일정이 표시됩니다.';renderCalendar();}
 async function calendarRequestApi(resource,options={}){
   if(!authenticated()){sessionLost();throw Error('Google 연결이 만료됐어요. 위의 연결 버튼을 눌러주세요.');}
   const response=await fetch('https://www.googleapis.com/calendar/v3/'+resource,{...options,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'}});
@@ -20,6 +21,10 @@ async function calendarRequestApi(resource,options={}){
   return response;
 }
 async function googleApi(path,options={}){return calendarRequestApi('calendars/primary/events'+path,options);}
+let restoringTab=false,tabConnectionVersion=0;
+const tabSession=createTabSession({getSession:()=>authenticated()?{token,expires}:null,onSession:async session=>{if(config.ready)await restoreTab(session);},onLogout:()=>{sessionLost();clear();status('다른 탭에서 로그아웃했습니다.');}});
+async function restoreTab(session){if(restoringTab||!session||session.expires<=Date.now()+30000)return false;restoringTab=true;const mine=tabConnectionVersion;try{token=session.token;expires=session.expires;await people.connectStore(token);if(mine!==tabConnectionVersion)return false;$('connect').textContent='✓ Google 로그인됨';await loadCalendar();if(mine!==tabConnectionVersion)return false;people.connect();status('같은 브라우저의 로그인 상태를 이어받았어요.');return true;}catch(e){sessionLost();status('로그인 상태를 복원하지 못했어요. '+e.message);return false;}finally{restoringTab=false;}}
+async function restoreOpenTab(){const session=await tabSession.request();return session?restoreTab(session):false;}
 let mobileRefreshing=false,mobileTimer=null;
 async function connectMobile(){if(mobileRefreshing||!config.mobileReady)return;mobileRefreshing=true;try{const data=await mobileCall('resume');setMobileGrant(data);token=data.access_token;expires=Date.now()+(Number(data.expires_in)-60)*1000;$('connect').textContent='✓ Google 로그인됨';await people.connectStore(token);if(data.pending){await mobileCall('register');trustRegisteredDevice();}else if(data.trusted)trustRegisteredDevice();await loadCalendar();people.connect();status('이 휴대폰의 자동 로그인이 연결됐어요.');clearTimeout(mobileTimer);mobileTimer=setTimeout(()=>connectMobile().catch(()=>{}),Math.max(60000,Math.min(40*60000,expires-Date.now()-60000)));mobileTimer.unref?.();return true;}catch(e){if(e.status!==401)status(e.message);return false;}finally{mobileRefreshing=false;}}
 $('connect').onclick=()=>{
@@ -29,13 +34,13 @@ $('connect').onclick=()=>{
   const client=google.accounts.oauth2.initTokenClient({client_id:config.clientId,scope,
     callback:async r=>{if(r.error){status('Google 연결이 완료되지 않았어요. 다시 시도해주세요.');return;}
       if(!google.accounts.oauth2.hasGrantedAllScopes(r,...scope.split(' '))){status('캘린더와 보관함(Drive) 권한을 모두 허용해주세요.');return;}
-      token=r.access_token;expires=Date.now()+(Number(r.expires_in)-60)*1000;$('connect').textContent='✓ Google 로그인됨';status('같은 계정으로 캘린더와 인맥 저장소를 연결하고 있어요…');calendarEvents=[];renderCalendar();if(!workspaceLockEnabled()){loadCalendar();people.connect();}try{await people.connectStore(token);if(workspaceLockEnabled()){await loadCalendar();people.connect();if(document.body.dataset.page==='people')await requirePeoplePin();}status('캘린더와 인맥 저장소가 같은 Google 계정으로 연결됐어요.');}catch(e){if(workspaceLockEnabled()){sessionLost();status('앱 잠금을 해제하지 못했어요. '+e.message);}else status('캘린더는 연결됐지만 인맥 저장소 연결에 실패했어요. '+e.message+' · 상단의 저장소 동기화 다시 시도를 눌러주세요.');}},
+      token=r.access_token;expires=Date.now()+(Number(r.expires_in)-60)*1000;$('connect').textContent='✓ Google 로그인됨';status('같은 계정으로 캘린더와 인맥 저장소를 연결하고 있어요…');calendarEvents=[];renderCalendar();if(!workspaceLockEnabled()){loadCalendar();people.connect();}try{await people.connectStore(token);if(workspaceLockEnabled()){await loadCalendar();people.connect();if(document.body.dataset.page==='people')await requirePeoplePin();}status('캘린더와 인맥 저장소가 같은 Google 계정으로 연결됐어요.');tabSession.announce();}catch(e){if(workspaceLockEnabled()){sessionLost();status('앱 잠금을 해제하지 못했어요. '+e.message);}else status('캘린더는 연결됐지만 인맥 저장소 연결에 실패했어요. '+e.message+' · 상단의 저장소 동기화 다시 시도를 눌러주세요.');}},
     error_callback:()=>status('연결 창이 닫혔어요. 팝업을 허용하고 다시 연결해주세요.')});
   client.requestAccessToken();
 };
 let renewingWorkspace=false;
 document.addEventListener('ai-calendar:workspace-expired',async()=>{if(renewingWorkspace)return;if(isMobileMode()&&config.mobileReady&&await connectMobile())return;if(!token||Date.now()>=expires){sessionLost();status('Google 연결이 만료됐어요. 다시 연결해주세요.');return;}renewingWorkspace=true;status('보안 잠금 시간이 지났어요. Google 연결은 유지되며 PIN만 다시 확인합니다.');try{await people.connectStore(token);await loadCalendar();people.connect();if(document.body.dataset.page==='people')await requirePeoplePin();status('PIN 확인이 완료됐어요. Google 연결을 유지합니다.');}catch(e){sessionLost();status('앱 잠금을 해제하지 못했어요. '+e.message);}finally{renewingWorkspace=false;}});
-$('disconnect').onclick=()=>{clearTimeout(mobileTimer);if(isMobileMode()&&config.mobileReady)mobileCall('logout').catch(()=>{});if(token&&window.google) google.accounts.oauth2.revoke(token,()=>{});sessionLost();clear();status('Google 연결을 해제했어요.');};
+$('disconnect').onclick=()=>{tabSession.logout();resetWorkspaceLock();clearTimeout(mobileTimer);if(isMobileMode()&&config.mobileReady)mobileCall('logout').catch(()=>{});if(token&&window.google) google.accounts.oauth2.revoke(token,()=>{});sessionLost();clear();status('Google 연결을 해제했어요.');};
 const localTime=iso=>new Date(new Date(iso).getTime()+9*3600000).toISOString().slice(0,16);
 function showDraft(e){
   draft={...e,id:crypto.randomUUID().replaceAll('-','')};$('draft').hidden=false;$('success').hidden=true;
@@ -146,7 +151,7 @@ const people=initPeople({getToken:()=>authenticated()?token:'',googleApi,onSched
 }});
 initEventEditor({connected:authenticated,defaultDay:()=>selectedDay||seoulDay(Date.now()),colors:()=>eventPalette,insert:async event=>{let response=await googleApi('',{method:'POST',body:JSON.stringify(event)});if(response.status===409)response=await googleApi('/'+event.id);if(!response.ok)throw Error('Google 캘린더에 저장하지 못했어요. 연결과 권한을 확인한 뒤 재시도해주세요.');return response.json();},onSaved:async event=>{const day=seoulDay(event.start.dateTime);calendarYear=Number(day.slice(0,4));calendarMonth=Number(day.slice(5,7))-1;selectedDay=day;await loadCalendar();people.refresh();}});
 renderCalendar();
-fetch('/api/config').then(r=>r.json()).then(c=>{config=c;configureWorkspaceLock(c.lockRequired);people.configure(c.firebase);rememberMobileMode();if(isMobileMode()&&c.mobileReady)connectMobile();$('setupState').textContent=c.ready?'서버 설정이 준비됐어요. Google 계정을 연결해주세요.':'아직 Google·AI 설정 전이에요. 제공된 README를 따라 환경 변수를 설정해주세요.';if(!c.ready) $('setup').open=true;}).catch(()=>status('서버에 연결하지 못했어요. 새로고침해주세요.'));
+fetch('/api/config').then(r=>r.json()).then(c=>{config=c;configureWorkspaceLock(c.lockRequired);people.configure(c.firebase);rememberMobileMode();if(isMobileMode()&&c.mobileReady)connectMobile();else if(c.ready)restoreOpenTab();$('setupState').textContent=c.ready?'서버 설정이 준비됐어요. Google 계정을 연결해주세요.':'아직 Google·AI 설정 전이에요. 제공된 README를 따라 환경 변수를 설정해주세요.';if(!c.ready) $('setup').open=true;}).catch(()=>status('서버에 연결하지 못했어요. 새로고침해주세요.'));
 
 // Reveal only after navigation and dashboard initialization have completed.
 queueMicrotask(()=>window.aiCalendarReady?.());

@@ -15,5 +15,6 @@ export function createPinService({db,auth,pepper,bootstrapRecord,allowedEmail,ch
  }
  async function revoke(cookie){const current=await inspect(cookie);if(current)await session(current.id).update({revoked:true,expiresAt:now()});}
  async function renewDeviceSession(id,uid,googleSub,deviceId){const ref=session(id),snapshot=await ref.get();if(!snapshot.exists)throw fail(401,'기기 인증 세션이 없어요.');const previous=snapshot.data();if(previous.revoked||previous.uid!==uid||previous.googleSub!==googleSub||previous.deviceId!==deviceId)throw fail(401,'기기 인증이 해제됐어요.');const expiresAt=now()+SESSION_MS;await ref.update({expiresAt,peopleVerifiedAt:now()});return {customToken:await auth.createCustomToken(uid,{app_lock_sid:id}),expiresAt,cookie:signSessionId(id,pepper)};}
- return {unlock,inspect,revoke,renewDeviceSession};
+ async function resume({idToken,cookie}){const user=await identity(idToken),current=await inspect(cookie),googleSub=user.firebase?.identities?.['google.com']?.[0];if(!current||current.uid!==user.uid||current.googleSub!==googleSub)throw fail(401,'유효한 로그인 세션이 없어요. PIN을 확인해주세요.');return {customToken:await auth.createCustomToken(user.uid,{app_lock_sid:current.id}),expiresAt:current.expiresAt};}
+ return {unlock,inspect,revoke,renewDeviceSession,resume};
 }

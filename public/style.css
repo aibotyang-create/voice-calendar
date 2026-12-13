@@ -374,3 +374,11 @@ html[data-private-locked="true"] .shell,html[data-people-locked="true"] .people-
 /* Draft subtasks reserve the same grip/marker space as persisted child rows. */
 .notepad #todoList>.todo-draft,.notepad #todoList>.todo-scratch{padding-left:52px!important}
 .notepad #todoList>.todo-draft[data-outline-depth]:not([data-outline-depth="0"]),.notepad #todoList>.todo-scratch[data-outline-depth]:not([data-outline-depth="0"]){margin-left:calc(var(--todo-indent,22px) + 29px)!important;width:calc(100% - var(--todo-indent,22px) - 29px)!important;padding-left:21px!important;background-position:4px center!important}.notepad #todoList>.todo-draft[data-outline-depth]:not([data-outline-depth="0"])::placeholder,.notepad #todoList>.todo-scratch[data-outline-depth]:not([data-outline-depth="0"])::placeholder{color:#8b7951!important}
+
+/* Compact independent priority toggle; no change to task order or outline depth. */
+.todo-row-actions .todo-priority{font:inherit;font-size:10px;line-height:1.2;min-height:21px;padding:3px 6px;border:1px solid #ded9c6;border-radius:6px;background:transparent;color:#8c8062;white-space:nowrap;flex:none;box-shadow:none;cursor:pointer}
+.todo-row-actions .todo-priority[aria-pressed="true"]{background:#ffdedb;border-color:#efb8b1;color:#9a3e35;font-weight:650}
+.todo-row.todo-required{background:#fff0ed!important;border-radius:7px}
+.todo-row.todo-required .todo-label,.todo-row.todo-required .todo-editor{color:#923f37!important}
+.todo-row-actions .todo-priority:focus-visible{outline:2px solid #cd8b82;outline-offset:2px}
+.todo-row-actions .todo-priority:disabled{opacity:.5;cursor:wait}

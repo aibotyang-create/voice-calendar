@@ -1,3 +1,4 @@
+import {priorityButton} from './todo-priority.js';
 import {workspaceLockEnabled,workspaceUnlocked,peopleUnlocked,requirePeoplePin,leavePeople} from './workspace-lock.js';
 import {outlineText} from './todo-outline.js';
 import {todoMoveTargets} from './todo-move.js';
@@ -87,7 +88,7 @@ export function initPeople({getToken,googleApi,onSchedule,onQuickEvent}){
       const hide=node('button','todo-hide','×');hide.type='button';hide.title='목록에서 숨기기';hide.setAttribute('aria-label',item.text+' 숨기기');hide.disabled=!store;
       check.onchange=async()=>{if(!store||todoSorter?.isBusy())return;check.disabled=true;try{await store.patchTodoDone(item.id,check.checked);$('todoState').textContent='저장됐어요.';}catch(e){check.checked=!check.checked;$('todoState').textContent=errorMessage(e);}finally{check.disabled=!store;}};
       hide.onclick=async()=>{if(!store||todoSorter?.isBusy())return;hide.disabled=true;try{await store.dismissTodo(item.id);$('todoState').textContent='목록에서 숨겼어요.';}catch(e){$('todoState').textContent=errorMessage(e);hide.disabled=false;}};
-      const actions=node('div','todo-row-actions');
+      const actions=node('div','todo-row-actions');actions.append(priorityButton({row,id:item.id,text:outline.text,getStore:()=>store,onError:error=>$('todoState').textContent=errorMessage(error),onSaved:()=>$('todoState').textContent='중요도를 저장했어요.'}));
       for(const target of todoMoveTargets(date)){
         const move=node('button','todo-move',target.label);move.type='button';move.disabled=!store||target.date===date;move.setAttribute('aria-label',item.text+' '+target.label+'로 이동');
         move.onclick=async()=>{if(!store||todoSorter?.isBusy())return;const buttons=[...row.querySelectorAll('button,input')];buttons.forEach(button=>button.disabled=true);try{await store.moveTodo(item.id,target.date);$('todoState').textContent=target.label+'로 이동했어요.';}catch(e){$('todoState').textContent=errorMessage(e);}finally{buttons.forEach(button=>button.disabled=!store);renderTodos();}};

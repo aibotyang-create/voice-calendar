@@ -1,3 +1,4 @@
+import {createTodoPriorities,TODO_PRIORITY_EVENT} from './todo-priority.js';
 import {setStoredTodoDone,completionParents} from './todo-completion.js';
 import {expenseEntry,expenseEventId} from './daily-expenses.js';
 import {MISSED_DISMISSAL_EVENT,saveMissedDismissal} from './missed-dismissals.js';
@@ -20,8 +21,9 @@ export async function prepareStore(config){
   const user=await authenticateStore(auth,session,accessToken);
   const db=fs.getFirestore(firebase),root=['users',user.uid];let contacts=[],tasks=[],categories=[],todos=[],contactsLoaded=false;
   const report=()=>onData(contacts,tasks,categories,todos,{contactsLoaded});
+  const priorities=createTodoPriorities(fs,db,root,{onChange:report,onError});
   const offContacts=fs.onSnapshot(fs.query(fs.collection(db,...root,'contacts'),fs.limit(500)),snapshot=>{contactsLoaded=true;contacts=snapshot.docs.map(doc=>({...doc.data(),id:doc.id}));report();},onError);
-  const offTasks=fs.onSnapshot(fs.query(fs.collection(db,...root,'tasks'),fs.limit(1000)),snapshot=>{tasks=snapshot.docs.map(doc=>({...doc.data(),id:doc.id}));report();},onError);
+  const offTasks=fs.onSnapshot(fs.query(fs.collection(db,...root,'tasks'),fs.where('eventId','!=',TODO_PRIORITY_EVENT),fs.limit(1000)),snapshot=>{tasks=snapshot.docs.map(doc=>({...doc.data(),id:doc.id})).filter(task=>task.eventId!==TODO_PRIORITY_EVENT);report();},onError);
   const offCategories=fs.onSnapshot(fs.query(fs.collection(db,...root,'categories'),fs.limit(50)),snapshot=>{categories=snapshot.docs.map(doc=>({...doc.data(),id:doc.id}));report();},onError);
   const pendingCompletion=new Set();let activeDay='',offTodos=()=>{};function insertLocalTodo(todo,ids){if(activeDay!==todo.date)return;const order=new Map(ids.map((id,i)=>[id,i]));todos=[...todos.filter(item=>item.id!==todo.id),todo].map(item=>order.has(item.id)?{...item,order:order.get(item.id)}:item);report();}
   return {
@@ -47,6 +49,8 @@ export async function prepareStore(config){
     archiveTodo:id=>updateStoredTodoGroup(fs,db,root,id,group=>group.map(()=>savedTodoPatch())),
     dismissTodo:id=>fs.updateDoc(fs.doc(db,...root,'todos',id),{...dismissedTodoPatch(),updatedAt:fs.serverTimestamp()}),
     restoreTodo:(id,date)=>moveStoredTodo(fs,db,root,id,date,true),
+    todoPriority:id=>priorities.get(id),
+    patchTodoPriority:(id,value)=>priorities.set(id,value),
     patchTodoDone:(id,done)=>setStoredTodoDone(fs,db,root,id,done),
     patchTodoText:(id,text)=>fs.updateDoc(fs.doc(db,...root,'todos',id),{text,updatedAt:fs.serverTimestamp()}),
     moveTodo:(id,date)=>moveStoredTodo(fs,db,root,id,date),
@@ -63,7 +67,7 @@ export async function prepareStore(config){
     deleteContact:async(id)=>{await fs.updateDoc(fs.doc(db,...root,'contacts',id),{archived:true,updatedAt:fs.serverTimestamp()});},
     watchConversations:(contactId,onData,onError)=>fs.onSnapshot(fs.query(fs.collection(db,...root,'conversations'),fs.where('contactId','==',contactId),fs.limit(300)),snapshot=>onData(snapshot.docs.map(doc=>({...doc.data(),id:doc.id}))),onError),
     conversation:async(entry,lastContact)=>{const {id,...data}=entry,batch=fs.writeBatch(db);batch.set(fs.doc(db,...root,'conversations',id),{...data,updatedAt:fs.serverTimestamp()});batch.update(fs.doc(db,...root,'contacts',entry.contactId),{lastContact,updatedAt:fs.serverTimestamp()});await batch.commit();},
-    close:(signOut=false)=>{offContacts();offTasks();offCategories();offTodos();if(signOut)auth.signOut(session).catch(()=>{});}
+    close:(signOut=false)=>{offContacts();offTasks();offCategories();offTodos();priorities.close();if(signOut)auth.signOut(session).catch(()=>{});}
   };
   }};
 }

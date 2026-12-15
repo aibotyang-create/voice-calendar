@@ -37,13 +37,13 @@ export function createIdeasStore(fs,db,root){
         onChange(JSON.parse(snap.data().label).revision);
       },onError);
     },
-    async writeIdeas(board,expected,revision){
+    async writeIdeas(board,expected,revision,previous=null){
       const {parts,gzip}=await encode(board);
       await fs.runTransaction(db,async tx=>{
         const current=await tx.get(head);
         const old=current.exists()?JSON.parse(current.data().label):{revision:'',count:0};
         if(old.revision===revision)return;
-        if(old.revision!==expected)throw Error('conflict');
+        if(old.revision!==expected&&(!previous||old.revision!==previous))throw Error('conflict');
         for(let i=0;i<Math.max(old.count,parts.length);i++)tx.set(ref(i),row(parts[i]||''));
         tx.set(head,row(JSON.stringify({revision,count:parts.length,gzip})));
       });

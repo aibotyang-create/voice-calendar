@@ -4,7 +4,7 @@ function legacy(uid){
   return items.length||domains.length||Object.keys(positions).length||Object.keys(review).length?{items,domains,positions,review}:null;
 }
 export function makeIdeaView(host,getStore){
-  let owner,frame,version=0,pending=false,stop,dirty=false,loading=false,reload=false,failed=false;
+  let owner,frame,version=0,pending=false,stop,dirty=false,loading=false,reload=false,timer,reconnect;
   const layout=document.createElement('style');
   layout.textContent=`
     body[data-page="ideas"] .shell{height:100dvh;min-height:0;display:flex;flex-direction:column;background:white}
@@ -54,7 +54,7 @@ export function makeIdeaView(host,getStore){
     closeWide();
     version++;
     stop?.();stop=null;owner=null;frame=null;
-    pending=dirty=loading=reload=failed=false;
+    pending=dirty=loading=reload=false;clearTimeout(timer);reconnect=null;
     host.replaceChildren();
   }
   function sync(){
@@ -94,47 +94,99 @@ export function makeIdeaView(host,getStore){
       loading=false;
       if(host.hidden)return;
       if(!html.startsWith('<!doctype html>')||!html.includes('frameElement.ideaSession'))throw Error('template');
-      let queued=null,writing='',ignored=new Set();
+      const key='idea-pending:v1:'+store.ideaUserId;
+      let draft=null,writing='',tries=0,ignored=new Set(),buffered=true;
+      try{draft=JSON.parse(sessionStorage.getItem(key))}catch{}
+      function checkpoint(){
+        try{
+          if(draft)sessionStorage.setItem(key,JSON.stringify(draft));
+          else sessionStorage.removeItem(key);
+          buffered=true;
+        }catch{buffered=false}
+      }
+      if(draft?.id===revision){draft=null;checkpoint()}
+      if(draft){
+        if(!draft.id||!Array.isArray(draft.board?.items))throw Error('invalid-draft');
+        if(draft.previous===revision)draft.base=revision;
+        board=structuredClone(draft.board);dirty=true;
+      }
       const refresh=()=>{reset();sync()};
       function conflict(){
-        reload=true;
-        show(dirty?'다른 기기에서 변경됨 · 현재 작업을 백업한 뒤 계정 내용 다시 열기':'다른 기기에서 변경됨 · 최신 내용 열기',()=>{
-          if(!dirty||confirm('현재 화면에서 저장되지 않은 변경이 사라집니다. 백업을 받으셨나요?'))refresh();
+        reload=true;clearTimeout(timer);
+        show(dirty?'다른 기기에서 변경됨 · 백업 후 계정 내용 열기':'다른 기기에서 변경됨 · 최신 내용 열기',()=>{
+          if(dirty&&!confirm('미저장 변경을 버리고 계정 내용을 열까요? 필요하면 먼저 설정에서 백업을 받아주세요.'))return;
+          if(dirty){draft=null;checkpoint()}
+          refresh();
         });
       }
-      async function flush(){
-        if(pending||!queued||reload||!active())return;
-        pending=true;
-        const next=queued;queued=null;
-        writing=crypto.randomUUID();
-        show('계정에 저장 중…');
-        try{
-          await store.writeIdeas(next,revision,writing);
-          if(!active())return;
-          ignored.add(revision);revision=writing;
-          dirty=!!queued;failed=false;
-          if(!dirty&&!reload)show('계정에 저장됨');
-        }catch(e){
-          if(!active())return;
-          queued??=next;failed=true;
-          if(e.message==='conflict')conflict();
-          else show(e.message==='too-large'?'저장 용량 초과 · 백업을 받아주세요':'계정 저장 실패 · 다시 시도',flush);
-        }finally{
-          if(active()){writing='';pending=false;if(!failed&&queued)flush()}
+      function retry(){
+        if(!active()||pending||!draft||reload)return;
+        tries=0;flush();
+      }
+      function failure(error){
+        const code=String(error.code||'').replace(/^firestore\//,'');
+        if(error.message==='conflict'){conflict();return}
+        const secure=code==='permission-denied'||code==='unauthenticated';
+        const oversized=error.message==='too-large';
+        const reason=oversized?'계정 저장 용량 초과':secure?'로그인 또는 앱 잠금 확인 필요':
+          navigator.onLine===false?'인터넷 연결 끊김':({
+           unavailable:'저장 서버 연결 지연','deadline-exceeded':'저장 응답 시간 초과',
+           aborted:'동시 저장으로 중단','resource-exhausted':'저장 요청 한도 초과'
+          })[code]||'계정 저장 실패 ('+(/^[a-z-]{1,40}$/.test(code)?code:'unknown')+')';
+        if(!oversized&&!secure&&tries<3&&navigator.onLine!==false){
+          const delay=[2000,5000,12000][tries++];
+          show(reason+' · 자동 재시도 중 ('+tries+'/3)',retry);
+          timer=setTimeout(flush,delay);
+        }else{
+          show(reason+(buffered?' · 미저장':' · 백업 필요')+' · 다시 시도',retry);
         }
       }
+      async function flush(){
+        if(pending||!draft||reload||!active())return;
+        clearTimeout(timer);
+        pending=true;
+        const next=draft;
+        writing=next.id;
+        show('계정에 저장 중…');
+        try{
+          await store.writeIdeas(next.board,next.base,next.id,next.previous);
+          if(!active())return;
+          ignored.add(revision);revision=next.id;
+          if(draft===next)draft=null;
+          else{draft.base=revision;draft.previous=null}
+          checkpoint();
+          dirty=!!draft;tries=0;
+          if(!dirty&&!reload)show('계정에 저장됨');
+        }catch(e){
+          if(active())failure(e);
+        }finally{
+          if(active()){
+            pending=false;writing='';
+            if(draft&&draft!==next&&!reload&&revision===next.id)flush();
+          }
+        }
+      }
+      reconnect=retry;
       frame=document.createElement('iframe');
       frame.title='Idea Archieve';
       frame.ideaSession={expand,board:board||{items:[],domains:[],positions:{},review:{}},save(value){
-        if(!active())throw Error('session');
-        dirty=true;queued=structuredClone(value);
-        if(reload)conflict();else flush();
+        if(seq!==version)throw Error('session');
+        const previous=writing||draft?.previous||draft?.id||null;
+        draft={id:crypto.randomUUID(),previous,base:revision,board:structuredClone(value)};
+        dirty=true;checkpoint();
+        if(!active()){show('연결 만료 · 로그인 후 저장을 재개합니다',sync);return}
+        if(reload)conflict();else retry();
       }};
       show(revision?'계정에서 불러옴':'계정에 자동 저장');
       frame.srcdoc=html;
       host.replaceChildren(status,frame);
+      if(draft){
+        if(draft.base!==revision)conflict();
+        else flush();
+      }
       stop=store.watchIdeas(id=>{
         if(!active()||id===revision||id===writing||ignored.has(id))return;
+        if(draft&&(draft.id===id||draft.previous===id)){retry();return}
         if(!dirty&&!pending&&!host.hidden&&!frame.contentDocument?.querySelector('dialog[open],input:focus,textarea:focus:not(:placeholder-shown),.draggingBox'))refresh();
         else conflict();
       },()=>{if(active()&&!dirty)show('계정 연결 확인 · 다시 불러오기',refresh)});
@@ -145,6 +197,7 @@ export function makeIdeaView(host,getStore){
       host.replaceChildren(status);
     });
   }
+  window.addEventListener('online',()=>reconnect?.());
   window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
   document.addEventListener('ai-calendar:workspace-expired',reset);
   document.addEventListener('visibilitychange',sync);

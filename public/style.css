@@ -457,3 +457,12 @@ html[data-private-locked="true"] .shell,html[data-people-locked="true"] .people-
 .personal-goals .trait-grip{flex:none;align-self:center;border:0;background:transparent;color:var(--goal-accent);opacity:.55;font-size:20px;line-height:1;padding:7px 2px;cursor:grab;touch-action:none;user-select:none;min-width:18px}.personal-goals .trait-grip:hover{opacity:1}.personal-goals .trait-grip:active{cursor:grabbing}.trait-row{position:relative}.trait-row.trait-dragging{z-index:3;opacity:.8;pointer-events:none}.trait-row.trait-dragging .trait-grip{pointer-events:auto;cursor:grabbing}.trait-row.trait-drop-before{box-shadow:0 -2px 0 var(--goal-accent)}.trait-row.trait-drop-after{box-shadow:0 2px 0 var(--goal-accent)}
 
 @media(max-width:800px){.personal-goals .goals-reflections{grid-template-columns:minmax(0,1fr)}}
+
+/* Compact goals heading and suppress only the healthy sync banner. */
+body:has(.goals-view:not([hidden])) .global-cloud-bar:has(#cloudState.is-synced):not(:has(button:not([hidden]))){display:none}
+main:has(.goals-view:not([hidden])){margin-top:14px}
+.personal-goals .goals-heading{align-items:center;padding:0 0 14px;gap:12px}
+.personal-goals .goals-heading h1{font-size:clamp(22px,2vw,28px);line-height:1.25;white-space:nowrap}
+.personal-goals .goals-year-controls{gap:5px;padding:2px 5px;border-radius:10px}
+.personal-goals .goals-year-controls strong{font-size:16px;min-width:40px}
+.personal-goals .goals-year-controls button{padding:2px 7px}

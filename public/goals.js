@@ -2,7 +2,15 @@ import {initGoalTraits} from './goal-traits.js';
 const make=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;};
 export function initGoals({host,getData,today=()=>new Date().toISOString().slice(0,10),delay=700}){
  const initial=today();let year=Number(initial.slice(0,4)),startMonth=Number(initial.slice(5,7)),monthShift=0,owner=undefined,off=()=>{},loaded=false;const states=new Map(),cards=[];
- host.classList.add('personal-goals');host.innerHTML='<header class="goals-heading"><div><p class="goals-eyebrow">MY DIRECTION</p><h1>나의 목표<span>작은 기록이 만드는 나다운 내일</span></h1><p>원하는 미래와 지금의 나를, 이곳에 차곡차곡 적어보세요.</p></div><div class="goals-year-controls"><button type="button" class="goals-year-prev" aria-label="이전 연도">‹</button><strong class="goals-year"></strong><button type="button" class="goals-year-next" aria-label="다음 연도">›</button></div></header><p class="goals-connection" role="status"></p><div class="goals-grid"></div>';
+ host.classList.add('personal-goals');host.innerHTML='<header class="goals-heading"><h1>나의 목표</h1><div class="goals-year-controls"><button type="button" class="goals-year-prev" aria-label="이전 연도">‹</button><strong class="goals-year"></strong><button type="button" class="goals-year-next" aria-label="다음 연도">›</button></div></header><p class="goals-connection" role="status"></p><div class="goals-grid"></div>';
+ const sync=document.getElementById('cloudState');
+ let syncObserver;
+ if(sync){
+  const markSync=()=>sync.classList.toggle('is-synced',sync.textContent.trim()==='Firebase와 실시간 동기화 중');
+  syncObserver=new MutationObserver(markSync);
+  syncObserver.observe(sync,{childList:true,subtree:true,characterData:true});
+  markSync();
+ }
  const grid=host.querySelector('.goals-grid'),connection=host.querySelector('.goals-connection');
  function state(key){if(!states.has(key))states.set(key,{value:'',dirty:false,saving:false,version:0,error:'',timer:null});return states.get(key);}
  function drawCard(card){const data=state(card.key());if(document.activeElement!==card.input&&card.input.value!==data.value)card.input.value=data.value;card.input.disabled=!owner||!loaded;card.input.hidden=!card.editing;card.reader.hidden=card.editing;card.reader.textContent=data.value||'아직 적어둔 내용이 없어요.';card.reader.classList.toggle('is-empty',!data.value);card.edit.textContent=card.editing?'보기':'편집';card.edit.disabled=!owner||!loaded;card.count.hidden=!card.editing;card.save.hidden=!card.editing;card.box.classList.toggle('is-editing',card.editing);card.count.textContent=data.value.length.toLocaleString('ko-KR')+' / 1,000';card.message.textContent=data.error?'저장 실패 · 다시 저장해주세요':data.saving?'저장 중…':data.dirty?'저장 대기 중':data.value?'저장됨':'';card.message.classList.toggle('save-error',!!data.error);card.save.disabled=!owner||!loaded||data.saving||!data.dirty;}
@@ -29,5 +37,5 @@ export function initGoals({host,getData,today=()=>new Date().toISOString().slice
 
  function changeYear(delta){for(const item of cards)save(item.key());year=Math.max(2000,Math.min(2099,year+delta));for(const item of cards){item.editing=false;item.input.value=state(item.key()).value;}monthList.scrollLeft=0;draw();}host.querySelector('.goals-year-prev').onclick=()=>changeYear(-1);host.querySelector('.goals-year-next').onclick=()=>changeYear(1);
  function render(){const store=getData().store;if(store!==owner){off();for(const data of states.values())clearTimeout(data.timer);states.clear();owner=store;loaded=false;for(const item of cards){item.input.value='';item.editing=false;}connection.textContent=store?'목표를 불러오는 중…':'Google 로그인 후 나만의 목표를 기록해보세요.';if(store){const bound=store;off=store.watchGoals(values=>{if(owner!==bound)return;loaded=true;for(const key of new Set([...states.keys(),...Object.keys(values)])){const data=state(key);if(!data.dirty&&!data.saving)data.value=values[key]||'';}connection.textContent='';draw();},error=>{if(owner!==bound)return;connection.textContent=error.message||'목표를 불러오지 못했어요. 연결을 확인해주세요.';});}}draw();}
- render();return {render,flush:()=>Promise.all([...states.keys()].map(save)),close(){off();for(const data of states.values())clearTimeout(data.timer);owner=null;}};
+ render();return {render,flush:()=>Promise.all([...states.keys()].map(save)),close(){syncObserver?.disconnect();off();for(const data of states.values())clearTimeout(data.timer);owner=null;}};
 }

@@ -2,7 +2,7 @@ import {initGoalTraits} from './goal-traits.js';
 const make=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;};
 export function initGoals({host,getData,today=()=>new Date().toISOString().slice(0,10),delay=700}){
  const initial=today();let year=Number(initial.slice(0,4)),startMonth=Number(initial.slice(5,7)),monthShift=0,owner=undefined,off=()=>{},loaded=false;const states=new Map(),cards=[];
- host.classList.add('personal-goals');host.innerHTML='<header class="goals-heading"><h1>나의 목표</h1><div class="goals-year-controls"><button type="button" class="goals-year-prev" aria-label="이전 연도">‹</button><strong class="goals-year"></strong><button type="button" class="goals-year-next" aria-label="다음 연도">›</button></div></header><p class="goals-connection" role="status"></p><div class="goals-grid"></div>';
+ host.classList.add('personal-goals');host.innerHTML='<header class="goals-heading"><div><p class="goals-eyebrow" style="margin-bottom:8px">MY DIRECTION</p><h1>나의 목표<span>작은 기록이 만드는 나다운 내일</span></h1></div><div class="goals-year-controls"><button type="button" class="goals-year-prev" aria-label="이전 연도">‹</button><strong class="goals-year"></strong><button type="button" class="goals-year-next" aria-label="다음 연도">›</button></div></header><p class="goals-connection" role="status"></p><div class="goals-grid"></div>';
  const sync=document.getElementById('cloudState');
  let syncObserver;
  if(sync){

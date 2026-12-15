@@ -17,3 +17,61 @@ test('trait evidence opens as a modal dialog and supports X and Escape closing',
 test('trait up/down ordering persists separately without changing evidence text',async()=>{const h=setup();try{const group=h.document.querySelector('.goals-strengths'),form=group.querySelector('form'),input=group.querySelector('.trait-new');for(const title of ['첫 항목','둘째 항목','셋째 항목']){input.value=title;form.onsubmit({preventDefault(){}});}const titles=()=>[...group.querySelectorAll('.trait-chip')].map(node=>node.textContent);assert.deepEqual(titles(),['첫 항목','둘째 항목','셋째 항목']);group.querySelectorAll('.trait-row')[2].querySelector('.trait-grip').onkeydown({key:'ArrowUp',preventDefault(){}});assert.deepEqual(titles(),['첫 항목','셋째 항목','둘째 항목']);await h.ui.flush();assert.equal(h.writes.filter(row=>row.key.startsWith('trait-strengths-')).length,3);assert.ok(h.writes.some(row=>row.key.startsWith('trait-position-strengths-')));assert.equal(group.querySelector('.trait-modal').hidden,true);}finally{h.ui.close();}});
 
 test('grip dragging changes order only on drop, and cancelling leaves the order intact',async()=>{const h=setup();try{const group=h.document.querySelector('.goals-likes'),input=group.querySelector('.trait-new'),form=group.querySelector('form');for(const title of ['하나','둘','셋']){input.value=title;form.onsubmit({preventDefault(){}});}const titles=()=>[...group.querySelectorAll('.trait-chip')].map(node=>node.textContent);const list=[...group.querySelectorAll('.trait-row')];list.forEach((node,index)=>node.getBoundingClientRect=()=>({top:index*50,bottom:index*50+40}));const grip=list[2].querySelector('.trait-grip'),event=y=>({pointerId:1,button:0,clientY:y,preventDefault(){}});grip.onpointerdown(event(120));grip.onpointermove(event(5));assert.deepEqual(titles(),['하나','둘','셋']);grip.onpointerup(event(5));assert.deepEqual(titles(),['셋','하나','둘']);const reordered=[...group.querySelectorAll('.trait-row')];reordered.forEach((node,index)=>node.getBoundingClientRect=()=>({top:index*50,bottom:index*50+40}));const next=reordered[0].querySelector('.trait-grip');next.onpointerdown(event(20));next.onpointermove(event(150));next.onpointercancel(event(150));assert.deepEqual(titles(),['셋','하나','둘']);assert.equal(group.querySelector('dialog').hidden,true);await h.ui.flush();}finally{h.ui.close();}});
+
+test('all reflection groups default to medium and save ratings separately from text',async()=>{
+ const h=setup();
+ try{
+  for(const type of ['strengths','likes','improve']){
+   const group=h.document.querySelector('.goals-'+type);
+   group.querySelector('.trait-new').value='연습';
+   group.querySelector('form').onsubmit({preventDefault(){}});
+   const picker=()=>group.querySelector('.trait-level');
+   assert.deepEqual([...picker().querySelectorAll('option')].map(o=>o.value),['상','중','하']);
+   assert.equal(picker().dataset.level,'중');
+   const key=group.querySelector('.trait-row').dataset.key;
+   await h.ui.flush();
+   const before=h.writes.length;
+   for(const level of ['상','하','중']){
+    const select=picker();
+    for(const option of select.querySelectorAll('option'))option.selected=option.value===level;
+    select.onchange();
+    await h.ui.flush();
+    assert.equal(picker().dataset.level,level);
+    assert.equal(h.writes.at(-1).key,key.replace('trait-','trait-level-'));
+    assert.equal(h.writes.at(-1).text,level);
+   }
+   assert.equal(h.writes.length-before,3);
+   assert.equal(group.querySelector('.trait-chip').textContent,'연습');
+   assert.equal(group.querySelector('dialog').hidden,true);
+  }
+ }finally{h.ui.close();}
+});
+
+test('existing traits read saved levels and fall back to medium without rewriting evidence',()=>{
+ const {document}=parseHTML('<section id="host"></section>');
+ globalThis.document=document;
+ const values={
+  strengths:'기존 메모',
+  'trait-likes-a':JSON.stringify({title:'음악',reason:'좋아하는 곡'}),
+  'trait-level-likes-a':'하',
+  'trait-improve-b':JSON.stringify({title:'기록',reason:''}),
+  'trait-level-improve-b':'unknown'
+ };
+ const store={watchGoals:cb=>{cb(values);return ()=>{};},saveGoal:async()=>assert.fail('unexpected write')};
+ const ui=initGoals({host:document.getElementById('host'),getData:()=>({store})});
+ try{
+  assert.deepEqual([...document.querySelectorAll('.trait-level')].map(el=>el.dataset.level),['중','하','중']);
+  document.querySelector('.goals-likes .trait-chip').click();
+  assert.equal(document.querySelector('.goals-likes .trait-reason').value,'좋아하는 곡');
+ }finally{ui.close();}
+});
+
+test('level storage uses the approved groups and rejects malformed keys',async()=>{
+ const fs={doc:(db,...path)=>path,serverTimestamp:()=>0,setDoc:async()=>{}};
+ const store=createGoalsStore(fs,{},['users','owner']);
+ await store.saveGoal('trait-level-strengths-legacy','중');
+ await store.saveGoal('trait-level-likes-a-1','상');
+ await store.saveGoal('trait-level-improve-abc','하');
+ await assert.rejects(store.saveGoal('trait-level-unknown-a','중'));
+ await assert.rejects(store.saveGoal('trait-level-likes-../b','중'));
+});

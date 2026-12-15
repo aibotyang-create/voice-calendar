@@ -10,13 +10,55 @@ export function initGoalTraits({host,getValues,update}){
  }
  function openPanel(group){for(const other of groups)if(other!==group&&!other.panel.hidden)closePanel(other);group.panel.hidden=false;if(!group.panel.open)group.panel.showModal?.();group.reason.focus();}
  function closePanel(group){group.selected=null;if(group.panel.open)group.panel.close?.();group.panel.hidden=true;renderList(group);group.input.focus();}
- const positionKey=(group,row)=>'trait-position-'+group.type+'-'+(row.key===group.type?'legacy':row.key.slice(('trait-'+group.type+'-').length));
- function rows(group){const values=getValues();return Object.entries(values).filter(([key])=>key===group.type||key.startsWith('trait-'+group.type+'-')).map(([key,data])=>parse(key,data.value)).filter(Boolean).map((row,index)=>{const saved=values[positionKey(group,row)]?.value;return {...row,position:saved!==undefined&&saved!==''&&Number.isFinite(Number(saved))?Number(saved):index,index};}).sort((a,b)=>a.position-b.position||a.index-b.index);}
+ const accessoryKey=(kind,group,row)=>'trait-'+kind+'-'+group.type+'-'+(row.key===group.type?'legacy':row.key.slice(('trait-'+group.type+'-').length));
+ const positionKey=(group,row)=>accessoryKey('position',group,row);
+ const levelKey=(group,row)=>accessoryKey('level',group,row);
+ const levels=['상','중','하'];
+ function levelPicker(group,row,values){
+  const key=levelKey(group,row),data=values[key];
+  const level=levels.includes(data?.value)?data.value:'중';
+  const picker=el('select','trait-level');
+  picker.disabled=!ready;
+  picker.setAttribute('aria-label',(row.title||'이름 없는 항목')+' · 등급');
+  picker.title='등급 선택';
+  picker.dataset.level=level;
+  for(const name of levels){
+   const option=el('option','',name);
+   option.value=name;
+   option.selected=name===level;
+   picker.append(option);
+  }
+  picker.onchange=()=>{
+   if(!ready||!group.list.contains(picker)||!levels.includes(picker.value))return;
+   update(key,picker.value);
+  };
+  return picker;
+ }
+ function rows(group,values=getValues()){return Object.entries(values).filter(([key])=>key===group.type||key.startsWith('trait-'+group.type+'-')).map(([key,data])=>parse(key,data.value)).filter(Boolean).map((row,index)=>{const saved=values[positionKey(group,row)]?.value;return {...row,position:saved!==undefined&&saved!==''&&Number.isFinite(Number(saved))?Number(saved):index,index};}).sort((a,b)=>a.position-b.position||a.index-b.index);}
  function reorder(group,key,insertion){const items=rows(group),index=items.findIndex(row=>row.key===key);if(!ready||index<0)return;const [row]=items.splice(index,1);items.splice(Math.max(0,Math.min(items.length,insertion)),0,row);for(const [rank,item] of items.entries())update(positionKey(group,item),String(rank));}
- function renderList(group){if(group.drag)return;group.list.replaceChildren();const items=rows(group);for(const [index,row] of items.entries()){const wrap=el('div','trait-row'),chip=el('button','trait-chip',row.title||'이름 없는 항목'),grip=el('button','trait-grip','⠿');wrap.dataset.key=row.key;chip.type=grip.type='button';chip.disabled=grip.disabled=!ready;grip.setAttribute('aria-label',row.title+' · 잡아서 순서 이동');grip.setAttribute('aria-keyshortcuts','ArrowUp ArrowDown');chip.setAttribute('aria-expanded',String(group.selected===row.key));chip.onclick=()=>{group.selected=row.key;group.titleInput.value=row.title;group.reason.value=row.reason;renderList(group);openPanel(group);};
+ function renderList(group){if(group.drag)return;
+ const focused=document.activeElement;
+ const focusKey=focused?.classList?.contains('trait-level')&&group.list.contains(focused)?focused.parentElement.dataset.key:null;
+ const values=getValues();
+ group.list.replaceChildren();const items=rows(group,values);for(const [index,row] of items.entries()){const wrap=el('div','trait-row'),chip=el('button','trait-chip',row.title||'이름 없는 항목'),grip=el('button','trait-grip','⠿');wrap.dataset.key=row.key;chip.type=grip.type='button';chip.disabled=grip.disabled=!ready;grip.setAttribute('aria-label',row.title+' · 잡아서 순서 이동');grip.setAttribute('aria-keyshortcuts','ArrowUp ArrowDown');chip.setAttribute('aria-expanded',String(group.selected===row.key));chip.onclick=()=>{group.selected=row.key;group.titleInput.value=row.title;group.reason.value=row.reason;renderList(group);openPanel(group);};
  grip.onpointerdown=event=>{if(!ready||(event.button!==undefined&&event.button!==0))return;event.preventDefault();const others=[...group.list.querySelectorAll('.trait-row')].filter(node=>node!==wrap).map(node=>({node,rect:node.getBoundingClientRect()}));group.drag={id:event.pointerId,start:event.clientY,moved:false,insertion:index,others};group.cancelDrag=()=>finish(null,true);grip.setPointerCapture?.(event.pointerId);wrap.classList.add('trait-dragging');};
  grip.onpointermove=event=>{const drag=group.drag;if(!drag||event.pointerId!==drag.id)return;const dy=event.clientY-drag.start;if(!drag.moved&&Math.abs(dy)<5)return;drag.moved=true;wrap.style.transform='translateY('+dy+'px)';drag.insertion=drag.others.filter(item=>event.clientY>(item.rect.top+item.rect.bottom)/2).length;for(const item of drag.others)item.node.classList.remove('trait-drop-before','trait-drop-after');const target=drag.others[drag.insertion];if(target)target.node.classList.add('trait-drop-before');else drag.others.at(-1)?.node.classList.add('trait-drop-after');};
- const finish=(event,cancel=false)=>{const drag=group.drag;if(!drag||(event&&event.pointerId!==drag.id))return;group.drag=null;group.cancelDrag=null;wrap.style.transform='';wrap.classList.remove('trait-dragging');for(const item of drag.others)item.node.classList.remove('trait-drop-before','trait-drop-after');if(grip.hasPointerCapture?.(drag.id))grip.releasePointerCapture(drag.id);if(!cancel&&drag.moved)reorder(group,row.key,drag.insertion);renderList(group);};grip.onpointerup=event=>finish(event);grip.onpointercancel=event=>finish(event,true);grip.onlostpointercapture=event=>finish(event,true);grip.onkeydown=event=>{if(!['ArrowUp','ArrowDown'].includes(event.key)||!ready)return;event.preventDefault();reorder(group,row.key,index+(event.key==='ArrowDown'?1:-1));[...group.list.querySelectorAll('.trait-row')].find(node=>node.dataset.key===row.key)?.querySelector('.trait-grip').focus();};wrap.append(grip,chip);group.list.append(wrap);}if(!items.length)group.list.append(el('p','trait-empty','나를 설명하는 항목을 하나씩 더해보세요.'));}
- function render(store,loaded){if(owner!==store){owner=store;for(const group of groups){group.cancelDrag?.();group.selected=null;if(group.panel.open)group.panel.close?.();group.panel.hidden=true;group.titleInput.value=group.reason.value=group.input.value='';}}ready=!!store&&loaded;for(const group of groups){renderList(group);const positions=Object.entries(getValues()).filter(([key])=>key.startsWith('trait-position-'+group.type+'-')).map(([,value])=>value);group.orderStatus.textContent=positions.some(data=>data.error)?'순서 저장 실패 · 다시 이동하면 재시도합니다':positions.some(data=>data.dirty||data.saving)?'순서 저장 중…':'';group.input.disabled=group.add.disabled=group.titleInput.disabled=group.reason.disabled=!ready;const data=getValues()[group.selected];group.status.textContent=data?.error?'저장 실패 · 입력을 수정하면 다시 저장합니다':data?.saving?'저장 중…':data?.dirty?'저장 대기 중':group.selected?'저장됨':'';}}
+ const finish=(event,cancel=false)=>{const drag=group.drag;if(!drag||(event&&event.pointerId!==drag.id))return;group.drag=null;group.cancelDrag=null;wrap.style.transform='';wrap.classList.remove('trait-dragging');for(const item of drag.others)item.node.classList.remove('trait-drop-before','trait-drop-after');if(grip.hasPointerCapture?.(drag.id))grip.releasePointerCapture(drag.id);if(!cancel&&drag.moved)reorder(group,row.key,drag.insertion);renderList(group);};grip.onpointerup=event=>finish(event);grip.onpointercancel=event=>finish(event,true);grip.onlostpointercapture=event=>finish(event,true);grip.onkeydown=event=>{if(!['ArrowUp','ArrowDown'].includes(event.key)||!ready)return;event.preventDefault();reorder(group,row.key,index+(event.key==='ArrowDown'?1:-1));[...group.list.querySelectorAll('.trait-row')].find(node=>node.dataset.key===row.key)?.querySelector('.trait-grip').focus();};const picker=levelPicker(group,row,values);
+ wrap.append(grip,picker,chip);
+ group.list.append(wrap);
+ if(focusKey===row.key)picker.focus({preventScroll:true});
+ }if(!items.length)group.list.append(el('p','trait-empty','나를 설명하는 항목을 하나씩 더해보세요.'));}
+ function render(store,loaded){if(owner!==store){owner=store;for(const group of groups){group.cancelDrag?.();group.selected=null;if(group.panel.open)group.panel.close?.();group.panel.hidden=true;group.titleInput.value=group.reason.value=group.input.value='';}}ready=!!store&&loaded;for(const group of groups){renderList(group);const values=getValues();
+ const positions=Object.entries(values).filter(([key])=>key.startsWith('trait-position-'+group.type+'-')).map(([,value])=>value);
+ const ratings=Object.entries(values).filter(([key])=>key.startsWith('trait-level-'+group.type+'-')).map(([,value])=>value);
+ const failed=ratings.some(data=>data.error);
+ group.orderStatus.textContent=failed?'등급 저장에 실패했어요. 다시 저장해 주세요.':positions.some(data=>data.error)?'순서 저장 실패 · 다시 이동하면 재시도합니다':ratings.some(data=>data.dirty||data.saving)?'등급 저장 중…':positions.some(data=>data.dirty||data.saving)?'순서 저장 중…':'';
+ if(failed){
+  const retry=el('button','trait-level-retry','다시 저장');
+  retry.type='button';
+  retry.onclick=()=>{for(const row of rows(group)){const key=levelKey(group,row),data=getValues()[key];if(ready&&data?.error)update(key,data.value);}};
+  group.orderStatus.append(retry);
+ }
+ group.input.disabled=group.add.disabled=group.titleInput.disabled=group.reason.disabled=!ready;const data=getValues()[group.selected];group.status.textContent=data?.error?'저장 실패 · 입력을 수정하면 다시 저장합니다':data?.saving?'저장 중…':data?.dirty?'저장 대기 중':group.selected?'저장됨':'';}}
  return {render};
 }

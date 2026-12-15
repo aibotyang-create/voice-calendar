@@ -77,6 +77,16 @@ body.map-wide main{border:none!important}
 body.map-wide #map{position:fixed;inset:0;width:100vw;height:100dvh;min-height:0}
 body.map-wide #canvas{border:none;border-radius:0}
 @media(max-width:620px){#mapExpand{right:9px;top:8px;padding:7px 9px}#mapExpand svg{display:none}#batchBar:not([hidden]){top:54px}}
+#batchBar{padding:10px 12px 11px 16px;gap:14px;max-width:calc(100% - 24px);color:#293b5c}
+#batchBar strong{color:#3459d3;font-size:13px}
+#batchFields{display:grid;grid-template-columns:1fr 1.35fr .9fr;gap:10px;width:clamp(420px,39vw,600px)}
+#batchFields label{font-weight:600;display:grid;gap:4px;min-width:0;font-size:12px;color:#27354c;line-height:1.4}
+#batchFields select{background:white;color:#1b293f;font-size:14px;font-weight:400;width:100%;min-width:0;cursor:pointer;height:35px;border:1px solid #dce1e8;border-radius:8px;padding:4px 8px;text-overflow:ellipsis}
+#batchFields select:hover{border-color:#8ca8e8}
+#batchBar button{font-size:13px;padding:8px 10px}
+#batchBar button+button{margin-left:-8px}
+@media(max-width:1110px){#batchBar{top:58px}}
+@media(max-width:750px){#batchBar:not([hidden]){width:min(96%,490px);flex-wrap:wrap;gap:10px;padding:10px}#batchFields{width:100%;order:4;gap:6px}#batchCount{margin-right:auto}#batchFields select{font-size:12px;padding:3px 4px}}
 </style></head>
 <body>
 <header><button class="logo" onclick="home()"><svg viewBox="0 0 36 36" style="color:#3459d3;stroke-width:2.8"><path d="M8 10 18 19 28 8M18 19l7 10"/><g fill="#fff"><circle cx="8" cy="10" r="4"/><circle cx="28" cy="8" r="4"/><circle cx="25" cy="29" r="4"/></g><circle cx="18" cy="19" r="5" fill="currentColor"/></svg>Idea Archieve</button><div class="capture"><svg viewBox="0 0 24 24"><path d="m4 16-1 5 5-1L21 7l-4-4zM14 6l4 4"/></svg><select id="domainQuick" aria-label="생각을 기록할 분야"><option value="">자동</option></select><textarea class="grow" rows="1" id="quick" placeholder="생각이나 할 일 한 줄 · 예) 내일 오후 3시 미팅" aria-label="아이디어 입력" enterkeyhint="send"></textarea><button class="black" id="add" onclick="capture()">추가 ↵</button></div>
@@ -84,7 +94,7 @@ body.map-wide #canvas{border:none;border-radius:0}
 <main><div class="row" hidden></div><div id="bar"><nav id="nav"></nav><div id="tagBar" aria-label="태그 필터"></div><button id="back" hidden onclick="drill(-1)">← 전체 지도</button><div id="grouping"><button id="priority" onclick="regroup(false)">GTD</button><button id="themes" onclick="regroup(true)">주제별</button></div></div><div class="row" hidden><h1 id="heading" class="grow">생각 노트</h1><span class="muted who" id="date"></span></div>
 <section id="gView" hidden></section><div id="allTabs" hidden></div><div id="reply" hidden></div><div class="columns" id="notes"><section><div class="filters" id="filters"></div><div class="row sort"><select class="flat" id="topic" aria-label="분야"></select><select class="flat" id="order" aria-label="정렬"><option>최근 기록순</option><option>우선순위순</option><option>오래된 순</option></select></div><div id="entries"></div></section>
 <aside id="side"><div class="paper"><h2>지금 추천하는 한 가지</h2><svg class="plane" viewBox="0 0 120 68"><path d="M3 50C28 62 54 38 38 34S29 65 77 29" stroke-dasharray="3 5"/><path fill="#fff9db" d="M63 19 112 4 97 42 84 30 76 37 77 25Z"/><path d="m77 25 35-21-28 26m-8 7 5-9 31-24"/></svg><div id="focus"></div></div><div id="later"></div></aside></div>
-<section id="map" hidden><button id="mapExpand" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m12-6v6h-6"/></svg><span>전체 보기</span></button><div id="bankTools" hidden><button id="domainHome" hidden onclick="focusDomain(-1)">← 전체</button><button onclick="$('newDomain').showModal()">＋ 분야 추가</button></div><div class="maptools"><button onclick="zoom(.8)" aria-label="축소">−</button><button id="percent" onclick="fit()" title="화면에 맞추기">100%</button><button onclick="zoom(1.25)" aria-label="확대">＋</button><button onclick="fit()" title="화면에 맞추기" aria-label="화면에 맞추기"><svg viewBox="0 0 24 24"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/></svg></button></div><div class="legend"><div id="lineHint">박스를 누르면 연결 보기</div><button id="openIdea" hidden onclick="openSelected(picked)">상세·편집</button><button id="unpick" hidden onclick="selectBox(null)" aria-label="선택 해제">✕</button></div><div id="canvas" tabindex="-1"><div id="rubber" hidden></div><div id="batchBar" hidden><strong id="batchCount" aria-live="polite"></strong><button id="batchDelete" title="선택 삭제 (Delete)" aria-keyshortcuts="Delete" onclick="batchRemove()">선택 삭제</button><button onclick="clearGroup()">선택 해제</button></div><div id="empty" hidden>표시할 아이디어가 없어요.</div><div id="world"></div><svg id="wire" aria-hidden="true"><path id="linkPath"/></svg><div id="linkGhost" hidden><input id="inlineTitle" placeholder="생각 입력 후 Enter" aria-label="새 박스 제목" maxlength="500" enterkeyhint="done"></div></div></section></main>
+<section id="map" hidden><button id="mapExpand" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m12-6v6h-6"/></svg><span>전체 보기</span></button><div id="bankTools" hidden><button id="domainHome" hidden onclick="focusDomain(-1)">← 전체</button><button onclick="$('newDomain').showModal()">＋ 분야 추가</button></div><div class="maptools"><button onclick="zoom(.8)" aria-label="축소">−</button><button id="percent" onclick="fit()" title="화면에 맞추기">100%</button><button onclick="zoom(1.25)" aria-label="확대">＋</button><button onclick="fit()" title="화면에 맞추기" aria-label="화면에 맞추기"><svg viewBox="0 0 24 24"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/></svg></button></div><div class="legend"><div id="lineHint">박스를 누르면 연결 보기</div><button id="openIdea" hidden onclick="openSelected(picked)">상세·편집</button><button id="unpick" hidden onclick="selectBox(null)" aria-label="선택 해제">✕</button></div><div id="canvas" tabindex="-1"><div id="rubber" hidden></div><div id="batchBar" hidden><strong id="batchCount" aria-live="polite"></strong><div id="batchFields"><label>분야<select id="multiDomain" onchange="editGroup('domain',this.value)"></select></label><label>상위 생각<select id="multiParent" onchange="editGroup('parent',this.value)"></select></label><label>분류<select id="multiTier" onchange="editGroup('tier',this.value)"></select></label></div><button id="batchDelete" title="선택 삭제 (Delete)" aria-keyshortcuts="Delete" onclick="batchRemove()">선택 삭제</button><button onclick="clearGroup()">선택 해제</button></div><div id="empty" hidden>표시할 아이디어가 없어요.</div><div id="world"></div><svg id="wire" aria-hidden="true"><path id="linkPath"/></svg><div id="linkGhost" hidden><input id="inlineTitle" placeholder="생각 입력 후 Enter" aria-label="새 박스 제목" maxlength="500" enterkeyhint="done"></div></div></section></main>
 <dialog id="newDomain"><form onsubmit="event.preventDefault();newDomain()"><div class="row"><h2 class="grow">새 분야</h2><button type="button" onclick="$('newDomain').close()">✕</button></div><label for="domainName">분야 이름</label><input id="domainName" required maxlength="22" placeholder="예) 건강, 인간관계, 여행"><button class="black" style="margin-top:16px">추가</button></form></dialog>
 <dialog id="noteDialog"><form id="noteForm"><div class="row"><h2 id="memoHead" class="grow">생각 메모</h2><button type="button" onclick="closeMemo()">닫기</button></div>
 <div class="row"><label>분야<select id="treeDomain" onchange="fillParents()"></select></label><label>상위 생각<select id="treeParent" onchange="updateTierField()"></select></label><label id="tierField" style="min-width:0">분류<select id="tierChoice"><option value="">자동</option><option>긴급</option><option>중요</option><option>보관</option></select></label></div>
@@ -99,7 +109,7 @@ body.map-wide #canvas{border:none;border-radius:0}
 <label for="review">다시 볼 날짜</label><input type="date" id="review">
 <div id="related"></div>
 <div class="row foot"><button type="button" class="danger" id="del">삭제</button><button type="button" id="done">완료</button><div class="grow"></div><button class="black" type="submit">저장</button></div></form></dialog>
-<dialog id="ai"><div class="row"><h2 class="grow">기기 내 AI</h2><button onclick="$('ai').close()">✕</button></div><p style="margin:16px 0">지원되는 Chrome에서 영문 언어 모델과 한영 번역기를 사용해 새 기록과 답변을 분석합니다. 처음에는 모델 다운로드가 필요할 수 있어요. 분석이 어려울 때에는 기본 분류를 유지합니다.</p><p id="status"></p><button class="black" id="enable" style="margin-top:16px">사용하기</button></dialog><dialog id="help"><div class="row"><h2 class="grow">Idea Archieve 사용법</h2><button onclick="$('help').close()">✕</button></div><p style="line-height:2;margin-top:16px"><b>1. 아이디어</b>　분야를 누르면 긴급·중요·보관으로 나눠 볼 수 있어요. 분류 옆 ＋로 생각을 추가하거나 메모에서 분류를 바꿀 수 있어요. 왼쪽 버튼으로 상위 박스를 끌면 하위 박스도 함께 이동해요. ME에서 오른쪽 버튼으로 끌면 새 카테고리가 생겨요. 다른 박스에서 끌면 하위 생각을 추가할 수 있어요. 빈 곳을 우클릭하고 입력한 뒤 Enter를 누르면 연결선 없는 메모가 생겨요. Shift를 누른 채 왼쪽 버튼으로 영역을 끌면 여러 메모를 선택할 수 있어요. 선택한 메모 하나를 끌면 함께 이동해요. Delete 키로 한 개 또는 여러 개를 삭제할 수 있어요. Esc로 취소할 수 있어요. 생각 옆 ＋로 하위 가지를 만들고, 같은 박스를 다시 누르면 메모를 열 수 있어요. 메모에서 분야와 상위 생각도 변경할 수 있어요.<br><b>2. 명확화</b>　메모를 보며 할 일인지 판단하세요. 정리해도 원래 지도에 남아요.<br><b>3. 정리</b>　할 일 요약에서 첫 행동과 마감을 확인하고 프로젝트에 다음 행동을 붙이세요.<br><b>4. 검토</b>　매주 한 번, 멈춘 프로젝트와 지난 일정을 확인하세요.<br><b>5. 실행</b>　오늘 일정과 마감을 확인하고 다음 행동 하나를 완료하세요.<br><br>Q 또는 / 를 누르면 입력창으로 이동해요. 제목 끝에 #Koin #자기개발 #수익화 중 원하는 태그를 붙여 보세요. 여러 개를 함께 넣어도 돼요. 지도 위 태그를 한 번 더 누르면 필터가 해제돼요. 상세 화면에서 분류, 태그, 진행 상태와 평가를 바꿀 수 있어요. 아이디어 박스를 누르면 해당 박스와 연결된 점선만 나타나요. 한 번 더 누르면 편집할 수 있어요. 빈 곳이나 Esc를 누르면 선택이 해제돼요. 가지를 눌러 확대해 보세요. 질문과 답변은 각 아이디어의 상세 화면에서 확인할 수 있어요.<br><br>기본 판단에는 문구, 실행 시점, 기존 관심사, 답변을 활용해요. 호환되는 Chrome에서는 기기 내 AI를 추가로 쓸 수 있어요.<br><br>다시 볼 날짜가 되면 오늘 할 일에 표시돼요. 주 1회 수집함, 대기 중, 언젠가를 검토해 보세요. Ctrl 또는 ⌘ + K로 검색하세요. 파일을 옮기기 전에는 백업을 받아두세요.</p></dialog>
+<dialog id="ai"><div class="row"><h2 class="grow">기기 내 AI</h2><button onclick="$('ai').close()">✕</button></div><p style="margin:16px 0">지원되는 Chrome에서 영문 언어 모델과 한영 번역기를 사용해 새 기록과 답변을 분석합니다. 처음에는 모델 다운로드가 필요할 수 있어요. 분석이 어려울 때에는 기본 분류를 유지합니다.</p><p id="status"></p><button class="black" id="enable" style="margin-top:16px">사용하기</button></dialog><dialog id="help"><div class="row"><h2 class="grow">Idea Archieve 사용법</h2><button onclick="$('help').close()">✕</button></div><p style="line-height:2;margin-top:16px"><b>1. 아이디어</b>　분야를 누르면 긴급·중요·보관으로 나눠 볼 수 있어요. 분류 옆 ＋로 생각을 추가하거나 메모에서 분류를 바꿀 수 있어요. 왼쪽 버튼으로 상위 박스를 끌면 하위 박스도 함께 이동해요. ME에서 오른쪽 버튼으로 끌면 새 카테고리가 생겨요. 다른 박스에서 끌면 하위 생각을 추가할 수 있어요. 빈 곳을 우클릭하고 입력한 뒤 Enter를 누르면 연결선 없는 메모가 생겨요. Shift를 누르고 메모를 클릭하거나 영역을 끌어 여러 개를 선택하세요. 상단의 분야, 상위 생각, 분류를 바꾸면 선택한 메모에 바로 적용돼요. 선택한 메모 하나를 끌면 함께 이동해요. Delete 키로 한 개 또는 여러 개를 삭제할 수 있어요. Esc로 취소할 수 있어요. 생각 옆 ＋로 하위 가지를 만들고, 같은 박스를 다시 누르면 메모를 열 수 있어요. 메모에서 분야와 상위 생각도 변경할 수 있어요.<br><b>2. 명확화</b>　메모를 보며 할 일인지 판단하세요. 정리해도 원래 지도에 남아요.<br><b>3. 정리</b>　할 일 요약에서 첫 행동과 마감을 확인하고 프로젝트에 다음 행동을 붙이세요.<br><b>4. 검토</b>　매주 한 번, 멈춘 프로젝트와 지난 일정을 확인하세요.<br><b>5. 실행</b>　오늘 일정과 마감을 확인하고 다음 행동 하나를 완료하세요.<br><br>Q 또는 / 를 누르면 입력창으로 이동해요. 제목 끝에 #Koin #자기개발 #수익화 중 원하는 태그를 붙여 보세요. 여러 개를 함께 넣어도 돼요. 지도 위 태그를 한 번 더 누르면 필터가 해제돼요. 상세 화면에서 분류, 태그, 진행 상태와 평가를 바꿀 수 있어요. 아이디어 박스를 누르면 해당 박스와 연결된 점선만 나타나요. 한 번 더 누르면 편집할 수 있어요. 빈 곳이나 Esc를 누르면 선택이 해제돼요. 가지를 눌러 확대해 보세요. 질문과 답변은 각 아이디어의 상세 화면에서 확인할 수 있어요.<br><br>기본 판단에는 문구, 실행 시점, 기존 관심사, 답변을 활용해요. 호환되는 Chrome에서는 기기 내 AI를 추가로 쓸 수 있어요.<br><br>다시 볼 날짜가 되면 오늘 할 일에 표시돼요. 주 1회 수집함, 대기 중, 언젠가를 검토해 보세요. Ctrl 또는 ⌘ + K로 검색하세요. 파일을 옮기기 전에는 백업을 받아두세요.</p></dialog>
 <div id="toast" class="row" hidden role="status"><span id="msg"></span><button id="undo">실행 취소</button><button onclick="$('toast').hidden=true">✕</button></div>
 <script>
 
@@ -575,7 +585,7 @@ function organizeView(rows){
 
 
 const phases=['아이디어','명확화','정리','검토','실행']
-const directions=['ME 우클릭 드래그로 카테고리 추가 · 빈 곳 우클릭으로 독립 메모 · Shift + 왼쪽 드래그로 여러 개 선택','한 번에 하나씩, 지금 할 일인지 판단하세요.','먼저 할 행동과 가까운 일정을 확인하세요.','일주일에 한 번, 빠진 일정과 멈춘 일을 확인하세요.','오늘 일정과 마감을 보고 먼저 할 행동 하나를 고르세요.']
+const directions=['ME 우클릭 드래그로 카테고리 추가 · 빈 곳 우클릭으로 독립 메모 · Shift + 클릭 또는 드래그로 여러 개 선택','한 번에 하나씩, 지금 할 일인지 판단하세요.','먼저 할 행동과 가까운 일정을 확인하세요.','일주일에 한 번, 빠진 일정과 멈춘 일을 확인하세요.','오늘 일정과 마감을 보고 먼저 할 행동 하나를 고르세요.']
 function goPhase(n){latest=[];
  phase=n;processing=null;choice=-1;focusGroup=-1;answerId=null;reset()
  domainFocus='';view=[1,6,8,7,3][n];if(n===2)byTopic=false
@@ -1139,10 +1149,83 @@ function quickTwig(el){
  transform();startInline(source,u,v)
 }
 let sweep=null,chosen=new Set()
+function selectedRows(){
+ return [...chosen].map(get).filter(a=>a&&!a.d)
+}
+function validBatchParent(a){
+ return a&&!a.d&&!chosen.has(a.id)&&!ancestorsOf(a).some(p=>chosen.has(p.id))
+}
+function groupFields(){
+ const rows=selectedRows()
+ if(!rows.length)return
+ const field=(id,read,options)=>{
+  const el=$(id),values=new Set(rows.map(read))
+  const value=values.size===1?[...values][0]:null
+  if(value===null)options.unshift(['','여러 값',true])
+  el.replaceChildren()
+  for(const [key,label,disabled] of options){
+   const option=document.createElement('option')
+   option.value=key;option.textContent=label;option.disabled=!!disabled
+   option.selected=value===null?!!disabled:value===key
+   el.append(option)
+  }
+ }
+ const groups=new Set(rows.map(dom)),domains=allDomains()
+ field('multiDomain',a=>String(domains.indexOf(dom(a))),domains.map((d,i)=>[String(i),d]))
+ const parents=active().filter(p=>validBatchParent(p)&&(groups.size>1||groups.has(dom(p))))
+ const list=[['0','분야 내 자동 배치'],...parents.map(a=>[String(a.id),(groups.size>1?dom(a)+' · ':'')+a.t])]
+ if(rows.some(a=>a.detached))list.push(['free','독립 메모'])
+ field('multiParent',a=>a.detached?'free':chosen.has(a.branch)?'0':String(a.branch||0),list)
+ const roots=rows.map(a=>ancestorsOf(a).at(-1)||a)
+ field('multiTier',a=>(ancestorsOf(a).at(-1)||a).mapTier||'',[['','자동'],...tiers.map(t=>[t,t])])
+ $('multiTier').title=roots.some(a=>!chosen.has(a.id))?'분류를 변경하면 선택한 생각을 해당 분류 바로 아래로 옮겨요.':'선택한 생각의 분류 변경'
+}
+function editGroup(kind,value){
+ const rows=selectedRows()
+ if(!mapActive()||!rows.length)return
+ const ids=new Set(chosen),oldFocus=domainFocus,oldPositions={...framePositions},before=JSON.stringify(clean())
+ const target=kind==='parent'&&value!=='free'&&value!=='0'?get(Number(value)):null
+ if(kind==='parent'&&value!=='free'&&value!=='0'&&!validBatchParent(target))return groupFields()
+ const dest=kind==='domain'?allDomains()[Number(value)]:target?dom(target):null
+ if(kind==='domain'&&!dest||kind==='tier'&&value&&!tiers.includes(value))return groupFields()
+ const initial=new Map(rows.map(a=>[a.id,dom(a)]))
+ const affected=new Set(data.filter(a=>ids.has(a.id)||ancestorsOf(a).some(p=>ids.has(p.id))).map(a=>a.id))
+ for(const a of rows){
+  const group=dest||initial.get(a.id)
+  a.domain=group
+  if(kind!=='parent'&&ids.has(a.branch))continue
+  delete a.freeRoot;delete a.detached
+  if(kind==='domain'){
+   if(initial.get(a.id)!==dest)a.branch=null
+  }else if(kind==='parent'){
+   a.branch=target?.id||null
+   if(value==='free')a.detached=true
+   if(target)delete a.mapTier
+  }else{
+   a.branch=null;a.mapTier=value
+  }
+ }
+ for(const a of data)if(affected.has(a.id))delete a.placement
+ const suffixes=new Set([...affected].map(id=>'"n'+id+'"]'))
+ for(const key of Object.keys(framePositions))if(suffixes.has(key.slice(key.lastIndexOf(',')+1)))delete framePositions[key]
+ if(domainFocus&&dest)domainFocus=dest
+ function repaint(){
+  $('domainQuick').value=domainFocus
+  latest=[]
+  commit()
+  chosen=new Set([...ids].filter(id=>boxData.has('n'+id)))
+  paintGroup()
+ }
+ repaint()
+ if(storageOK)notify(rows.length+'개 '+({domain:'분야',parent:'상위 생각',tier:'분류'})[kind]+' 변경 완료',()=>{
+  data=JSON.parse(before);framePositions=oldPositions;domainFocus=oldFocus;repaint()
+ })
+}
 function paintGroup(){
  for(const b of boxData.values())if(b.id!==null)b.el.classList.toggle('batchChosen',chosen.has(b.id))
  $('batchBar').hidden=!!sweep||!chosen.size
  $('batchCount').textContent=chosen.size+'개 선택'
+ if(!sweep&&chosen.size)groupFields()
 }
 function clearGroup(){
  sweep=null;chosen.clear();$('rubber').hidden=true;paintGroup()
@@ -1154,6 +1237,10 @@ function sweepTo(e){
  Object.assign(rect.style,{left:x+left*z+'px',top:y+top*z+'px',width:(right-left)*z+'px',height:(bottom-top)*z+'px'})
  rect.hidden=false
  chosen=new Set(base)
+ if(sweep.hit!=null&&Math.hypot(u-a,v-b)*z<5){
+  if(!chosen.delete(sweep.hit))chosen.add(sweep.hit)
+  rect.hidden=true;paintGroup();return
+ }
  for(const n of boxData.values()){
   if(n.id!==null&&n.x+n.w>=left&&n.x-n.w<=right&&n.y+n.h>=top&&n.y-n.h<=bottom)chosen.add(n.id)
  }
@@ -1201,7 +1288,7 @@ document.addEventListener('keydown',e=>{
 window.addEventListener('blur',()=>{if(sweep)clearGroup()})
 const surface=$('canvas')
 surface.addEventListener('click',e=>{
- if(squelch&&Date.now()<squelch&&e.detail>0){e.stopImmediatePropagation();e.preventDefault();squelch=0}
+ if(!e.target.closest('#batchBar')&&squelch&&Date.now()<squelch&&e.detail>0){e.stopImmediatePropagation();e.preventDefault();squelch=0}
 },true)
 // The release can retarget contextmenu to the newly focused editor.
 let rightRelease=null
@@ -1223,6 +1310,7 @@ surface.oncontextmenu=e=>{
  if(src)quickTwig(e.target);else startInline(null,...canvasPoint(e))
 }
 surface.onwheel=e=>{
+ if(e.target.closest('#batchBar'))return
  e.preventDefault();if(inlineDraft||linkDrag||sweep)return
  let r=surface.getBoundingClientRect();zoom(Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top)
 }
@@ -1231,10 +1319,12 @@ surface.onpointerdown=e=>{
  if(e.shiftKey&&e.button===0&&mapActive()){
   e.preventDefault()
   if(inlineDraft)finishInline(true)
-  if(picked!==null)selectBox(null)
+  const first=picked,hit=checkNode(e.target)?.id
+  if(first!==null)selectBox(null)
+  if(first!==null&&boxData.has('n'+first))chosen.add(first)
   surface.focus({preventScroll:true})
   const [a,b]=canvasPoint(e)
-  sweep={pid:e.pointerId,a,b,base:new Set(chosen)}
+  sweep={pid:e.pointerId,a,b,hit,base:new Set(chosen)}
   surface.setPointerCapture(e.pointerId);sweepTo(e);return
  }
  squelch=0

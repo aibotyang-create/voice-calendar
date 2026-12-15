@@ -5,10 +5,44 @@ function legacy(uid){
 }
 export function makeIdeaView(host,getStore){
   let owner,frame,version=0,pending=false,stop,dirty=false,loading=false,reload=false,failed=false;
+  const layout=document.createElement('style');
+  layout.textContent=`
+    body[data-page="ideas"] .shell{height:100dvh;min-height:0;display:flex;flex-direction:column;background:white}
+    body[data-page="ideas"] .shell>header,body[data-page="ideas"] .global-cloud-bar{flex:none}
+    body[data-page="ideas"] .shell>footer{display:none}
+    body[data-page="ideas"] .shell main{padding:0!important;margin:0!important;width:100%;max-width:none;min-height:0;flex:1;background:white}
+    .workspace-view.ideas-view{height:100%;position:relative;background:white}
+    .ideas-view>iframe{display:block;width:100%;height:100%;border:0;background:white}
+    .ideas-view>.idea-status{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);z-index:2;background:#fff;border-radius:8px;padding:5px 10px;margin:0;font-size:12px}
+    .ideas-view>.idea-status:disabled{pointer-events:none;opacity:.85}
+    body.ideas-wide{overflow:hidden}
+    body.ideas-wide .ideas-view{position:fixed;inset:0;z-index:10000;width:100vw;height:100dvh}
+    body.ideas-wide .idea-status:disabled{display:none}
+    @media(max-width:820px){.ideas-view>.idea-status:disabled{display:none}}
+  `;
+  document.head.append(layout);
+  let native=false;
+  function expand(on){
+    document.body.classList.toggle('ideas-wide',on);
+    frame?.contentWindow?.updateMapMode?.(on);
+    if(on && document.fullscreenEnabled && !document.fullscreenElement){
+      native=true;
+      document.documentElement.requestFullscreen().catch(()=>{native=false});
+    }else if(!on&&native&&document.fullscreenElement===document.documentElement){
+      native=false;
+      document.exitFullscreen().catch(()=>{});
+    }
+  }
+  document.addEventListener('fullscreenchange',()=>{
+    if(native&&!document.fullscreenElement){native=false;expand(false)}
+  });
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&document.body.classList.contains('ideas-wide'))expand(false);
+  });
+  const closeWide=()=>{if(document.body.classList.contains('ideas-wide'))expand(false)};
   const note=document.createElement('p'),status=document.createElement('button');
   note.className='card';
-  status.className='text-button';
-  status.style.cssText='display:block;margin:0 6px 5px auto;font-size:12px';
+  status.className='text-button idea-status';
   status.setAttribute('aria-live','polite');
   function show(text,action){
     status.textContent=text;
@@ -17,12 +51,14 @@ export function makeIdeaView(host,getStore){
     status.style.color=action?'#a04527':'#526786';
   }
   function reset(){
+    closeWide();
     version++;
     stop?.();stop=null;owner=null;frame=null;
     pending=dirty=loading=reload=failed=false;
     host.replaceChildren();
   }
   function sync(){
+    if(host.hidden)closeWide();
     const store=getStore();
     if(owner&&owner!==store)reset();
     if(host.hidden||document.body.dataset.page!=='ideas')return;
@@ -89,8 +125,7 @@ export function makeIdeaView(host,getStore){
       }
       frame=document.createElement('iframe');
       frame.title='Idea Archieve';
-      frame.style.cssText='display:block;width:100%;height:calc(100dvh - 150px);min-height:570px;border:0;background:white;border-radius:14px';
-      frame.ideaSession={board:board||{items:[],domains:[],positions:{},review:{}},save(value){
+      frame.ideaSession={expand,board:board||{items:[],domains:[],positions:{},review:{}},save(value){
         if(!active())throw Error('session');
         dirty=true;queued=structuredClone(value);
         if(reload)conflict();else flush();

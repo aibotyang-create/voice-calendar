@@ -382,3 +382,34 @@ html[data-private-locked="true"] .shell,html[data-people-locked="true"] .people-
 .todo-row.todo-required .todo-label,.todo-row.todo-required .todo-editor{color:#923f37!important}
 .todo-row-actions .todo-priority:focus-visible{outline:2px solid #cd8b82;outline-offset:2px}
 .todo-row-actions .todo-priority:disabled{opacity:.5;cursor:wait}
+
+/* My direction: personal goals journal */
+.personal-goals{max-width:1280px;margin-inline:auto;padding-bottom:42px}
+.personal-goals .goals-heading{position:static!important;display:flex;justify-content:space-between;align-items:center;gap:24px;padding:12px 0 30px;margin:0;background:transparent;border:0;min-height:0;height:auto}
+.goals-eyebrow{font-size:10px;letter-spacing:.22em;color:#7d91ae;margin:0 0 14px;font-weight:650}
+.personal-goals .goals-heading h1{font-size:34px;letter-spacing:-1.4px;line-height:1.3;margin:0;color:#1e3049}
+.goals-heading h1 span{display:block;font-size:13px;letter-spacing:0;font-weight:400;color:#7d8ca1;margin-top:9px}
+.goals-heading>div>p:last-child{font-size:13px;color:#7d8ca1;line-height:1.7;margin:13px 0 0}
+.goals-year-controls{display:flex;gap:13px;align-items:center;padding:9px 11px;background:#fff;border:1px solid #e0e7f0;border-radius:14px;flex:none}
+.goals-year-controls strong{font-size:18px;color:#344762;font-weight:650;min-width:49px;text-align:center}
+.goals-year-controls button{border:0;background:transparent;font-size:22px;color:#7f92ad;padding:2px 8px;line-height:1.3}
+.goals-connection{font-size:12px;color:#7d8ca1;margin:0 0 18px}.goals-connection:empty{display:none}
+.goals-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:stretch}
+.personal-goals .goal-card{position:relative;overflow:hidden;padding:27px 28px 17px;border:1px solid var(--goal-edge,#dde7f2);border-radius:22px;background:var(--goal-paper,#fff);box-shadow:0 7px 28px #203c5e04;min-width:0}
+.goals-long{--goal-paper:linear-gradient(135deg,#edf3ff,#f7f9ff);--goal-edge:#dae4f7;--goal-accent:#6286ca;--goal-icon:#dfeaff}
+.goals-short{--goal-paper:linear-gradient(135deg,#fff7e8,#fffdf8);--goal-edge:#f1e3c7;--goal-accent:#bc9451;--goal-icon:#f9ebcf}
+.goals-strengths{--goal-paper:#f1f9f5;--goal-edge:#dcebe3;--goal-accent:#6f9d87;--goal-icon:#dfefe6}
+.goals-likes{--goal-paper:#fff4f4;--goal-edge:#f1dfdf;--goal-accent:#bd8389;--goal-icon:#f9e4e6}
+.goals-annual{--goal-paper:#fff;--goal-edge:#e1e6ef;--goal-accent:#778dba;--goal-icon:#edf1fb}
+.goals-monthly{--goal-paper:#fff;--goal-edge:#e1e6ef;--goal-accent:#9185bd;--goal-icon:#f0ecfa}
+.goal-card-heading{display:flex;gap:14px;align-items:flex-start;margin-bottom:19px}.goal-icon{width:39px;height:39px;display:grid;place-items:center;border-radius:12px;background:var(--goal-icon);color:var(--goal-accent);font-size:24px;line-height:1;flex:none}
+.goal-card-eyebrow{font-size:8px;letter-spacing:.14em;color:var(--goal-accent);margin:0 0 6px;font-weight:650}
+.personal-goals h2{font-size:19px;letter-spacing:-.5px;line-height:1.4;margin:0;color:#2b3d54}.goal-hint{font-size:11px;line-height:1.7;color:#8794a5;margin:5px 0 0}
+.personal-goals .goal-input{display:block;box-sizing:border-box;width:100%;min-height:166px;resize:vertical;border:1px solid #ffffffa0;border-radius:12px;background:#ffffffb8;padding:16px 17px;color:#354860;font-family:inherit;font-size:14px;line-height:1.95;box-shadow:none;margin:0;transition:border-color .15s}
+.personal-goals .goal-input::placeholder{font-size:12px;color:#a2afbe;line-height:1.9}.personal-goals .goal-input:focus{outline:0;border-color:var(--goal-edge);background:#fffffff0;box-shadow:0 0 0 2px #ffffff80}
+.goals-strengths .goal-input,.goals-likes .goal-input{min-height:136px}.goals-annual .goal-input{min-height:290px;background:#f8faff;border-color:#edf1f8}.goals-monthly .goal-input{min-height:174px;background:#fbfaff;border-color:#f0edf7}
+.goal-card-footer{display:flex;gap:10px;align-items:center;margin-top:12px;min-height:25px}.goal-save-state{font-size:10px;color:#93a3b3;flex:1}.goal-save-state.save-error{color:#b56560}.goal-count{font-size:9px;color:#a6b1bd;font-variant-numeric:tabular-nums}
+.personal-goals .goal-save{font:inherit;font-size:11px;color:var(--goal-accent);border:0;background:transparent;padding:3px 4px;min-height:22px;box-shadow:none}.personal-goals .goal-save:disabled{opacity:.45}
+.goals-months{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:0 0 14px}.personal-goals .goals-month{position:relative;min-width:0;padding:7px 2px;border:1px solid #eceaf3;background:#fff;border-radius:8px;color:#99a0b0;font:inherit;font-size:11px;box-shadow:none}.personal-goals .goals-month.active{background:#eee9fa;color:#74649f;border-color:#dfd6f2;font-weight:650}.goals-month.has-goal:after{content:'';position:absolute;bottom:3px;left:calc(50% - 1px);width:2px;height:2px;border-radius:50%;background:#afa0d2}
+.goals-month-caption{font-size:11px;font-weight:600;color:#8d82aa;margin:1px 0 9px}
+@media(max-width:700px){.dashboard-nav{grid-template-columns:repeat(6,minmax(0,1fr))!important}.dashboard-nav a{min-width:0}.personal-goals .goals-heading{align-items:flex-start;gap:12px;padding:5px 0 24px}.personal-goals .goals-heading h1{font-size:28px}.goals-heading h1 span{font-size:11px}.goals-heading>div>p:last-child{font-size:11px}.goals-year-controls{gap:1px;padding:7px 4px;border-radius:11px}.goals-year-controls strong{font-size:15px;min-width:40px}.goals-year-controls button{padding:2px 6px}.goals-grid{grid-template-columns:minmax(0,1fr);gap:15px}.personal-goals .goal-card{padding:22px 20px 15px;border-radius:19px}.personal-goals h2{font-size:18px}.personal-goals .goal-input{font-size:16px;min-height:154px}.goals-annual .goal-input{min-height:200px}.goal-card-heading{margin-bottom:16px}}

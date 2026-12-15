@@ -4,7 +4,7 @@ function legacy(uid){
   return items.length||domains.length||Object.keys(positions).length||Object.keys(review).length?{items,domains,positions,review}:null;
 }
 export function makeIdeaView(host,getStore){
-  let owner,frame,version=0,pending=false,stop,dirty=false,loading=false,reload=false,timer,reconnect;
+  let owner,frame,version=0,pending=false,stop,dirty=false,loading=false,reload=false,timer,reconnect,drain;
   const layout=document.createElement('style');
   layout.textContent=`
     body[data-page="ideas"] .shell{height:100dvh;min-height:0;display:flex;flex-direction:column;background:white}
@@ -20,6 +20,7 @@ export function makeIdeaView(host,getStore){
     body.ideas-wide .idea-status:disabled{display:none}
     @media(max-width:820px){.ideas-view>.idea-status:disabled{display:none}}
   `;
+  layout.textContent+='.ideas-view>.idea-status.save-warning:disabled{display:block;color:#a04527!important;opacity:1}';
   document.head.append(layout);
   let native=false;
   function expand(on){
@@ -45,7 +46,7 @@ export function makeIdeaView(host,getStore){
   status.className='text-button idea-status';
   status.setAttribute('aria-live','polite');
   function show(text,action){
-    status.textContent=text;
+    status.classList.remove('save-warning');status.textContent=text;
     status.disabled=!action;
     status.onclick=action||null;
     status.style.color=action?'#a04527':'#526786';
@@ -54,7 +55,7 @@ export function makeIdeaView(host,getStore){
     closeWide();
     version++;
     stop?.();stop=null;owner=null;frame=null;
-    pending=dirty=loading=reload=false;clearTimeout(timer);reconnect=null;
+    pending=dirty=loading=reload=false;clearTimeout(timer);reconnect=null;drain=null;
     host.replaceChildren();
   }
   function sync(){
@@ -95,6 +96,8 @@ export function makeIdeaView(host,getStore){
       if(host.hidden)return;
       if(!html.startsWith('<!doctype html>')||!html.includes('frameElement.ideaSession'))throw Error('template');
       const key='idea-pending:v1:'+store.ideaUserId;
+      let confirmed=JSON.stringify(board||{items:[],domains:[],positions:{},review:{}});
+      let batchSince=0,hold=0;
       let draft=null,writing='',tries=0,ignored=new Set(),buffered=true;
       try{draft=JSON.parse(sessionStorage.getItem(key))}catch{}
       function checkpoint(){
@@ -119,8 +122,21 @@ export function makeIdeaView(host,getStore){
           refresh();
         });
       }
+      function schedule(){
+        if(pending||!draft||reload||!active())return;
+        if(Date.now()<hold)return;
+        if(!writing&&!draft.previous&&JSON.stringify(draft.board)===confirmed){
+          clearTimeout(timer);draft=null;dirty=false;checkpoint();batchSince=0;
+          show('계정에 저장됨');return;
+        }
+        if(!batchSince)batchSince=Date.now();
+        clearTimeout(timer);
+        show('변경사항 저장 대기 중…');
+        timer=setTimeout(flush,Math.min(1400,Math.max(0,batchSince+5000-Date.now())));
+      }
       function retry(){
         if(!active()||pending||!draft||reload)return;
+        if(Date.now()<hold)return;
         tries=0;flush();
       }
       function failure(error){
@@ -133,8 +149,17 @@ export function makeIdeaView(host,getStore){
            unavailable:'저장 서버 연결 지연','deadline-exceeded':'저장 응답 시간 초과',
            aborted:'동시 저장으로 중단','resource-exhausted':'저장 요청 한도 초과'
           })[code]||'계정 저장 실패 ('+(/^[a-z-]{1,40}$/.test(code)?code:'unknown')+')';
+        if(code==='resource-exhausted'){
+          const delay=[15000,45000,120000,300000][Math.min(3,tries++)];
+          hold=Date.now()+delay;
+          draft.retryAt=hold;draft.tries=tries;checkpoint();
+          show('저장 요청 제한 · '+(buffered?'임시 보관 중':'백업 필요')+' · '+delay/1000+'초 후 재시도');
+          status.classList.add('save-warning');
+          timer=setTimeout(flush,delay);return;
+        }
         if(!oversized&&!secure&&tries<3&&navigator.onLine!==false){
           const delay=[2000,5000,12000][tries++];
+          hold=Date.now()+delay;
           show(reason+' · 자동 재시도 중 ('+tries+'/3)',retry);
           timer=setTimeout(flush,delay);
         }else{
@@ -144,14 +169,15 @@ export function makeIdeaView(host,getStore){
       async function flush(){
         if(pending||!draft||reload||!active())return;
         clearTimeout(timer);
-        pending=true;
-        const next=draft;
+        if(hold>Date.now()){timer=setTimeout(flush,hold-Date.now());return}
+        hold=0;batchSince=0;pending=true;
+        const next=draft;next.attempted=true;checkpoint();
         writing=next.id;
         show('계정에 저장 중…');
         try{
           await store.writeIdeas(next.board,next.base,next.id,next.previous);
           if(!active())return;
-          ignored.add(revision);revision=next.id;
+          ignored.add(revision);revision=next.id;confirmed=JSON.stringify(next.board);
           if(draft===next)draft=null;
           else{draft.base=revision;draft.previous=null}
           checkpoint();
@@ -162,27 +188,34 @@ export function makeIdeaView(host,getStore){
         }finally{
           if(active()){
             pending=false;writing='';
-            if(draft&&draft!==next&&!reload&&revision===next.id)flush();
+            if(draft&&draft!==next&&!reload&&revision===next.id)schedule();
           }
         }
       }
       reconnect=retry;
+      drain=()=>{if(draft&&!pending&&!reload&&!tries)flush()};
       frame=document.createElement('iframe');
       frame.title='Idea Archieve';
       frame.ideaSession={expand,board:board||{items:[],domains:[],positions:{},review:{}},save(value){
         if(seq!==version)throw Error('session');
-        const previous=writing||draft?.previous||draft?.id||null;
-        draft={id:crypto.randomUUID(),previous,base:revision,board:structuredClone(value)};
+        const snapshot=structuredClone(value);
+        if(draft&&JSON.stringify(snapshot)===JSON.stringify(draft.board))return;
+        const previous=writing||draft?.previous||(draft?.attempted?draft.id:null);
+        draft={id:crypto.randomUUID(),previous,base:revision,board:snapshot,retryAt:hold,tries};
         dirty=true;checkpoint();
         if(!active()){show('연결 만료 · 로그인 후 저장을 재개합니다',sync);return}
-        if(reload)conflict();else retry();
+        if(reload)conflict();else schedule();
       }};
       show(revision?'계정에서 불러옴':'계정에 자동 저장');
       frame.srcdoc=html;
       host.replaceChildren(status,frame);
       if(draft){
         if(draft.base!==revision)conflict();
-        else flush();
+        else {
+          hold=Number(draft.retryAt)||0;tries=Number(draft.tries)||0;
+          if(hold>Date.now())show('임시 보관 중 · 제한 해제 후 자동 저장',retry);
+          flush();
+        }
       }
       stop=store.watchIdeas(id=>{
         if(!active()||id===revision||id===writing||ignored.has(id))return;
@@ -200,7 +233,7 @@ export function makeIdeaView(host,getStore){
   window.addEventListener('online',()=>reconnect?.());
   window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
   document.addEventListener('ai-calendar:workspace-expired',reset);
-  document.addEventListener('visibilitychange',sync);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)drain?.();sync()});
   window.addEventListener('pageshow',sync);
   setInterval(()=>{if(owner&&!getStore())sync()},10000);
   return sync;

@@ -18,6 +18,7 @@ async function decode(parts,gzip){
   return board;
 }
 export function createIdeasStore(fs,db,root){
+  let cached=null;
   const ref=id=>fs.doc(db,...root,'tasks','idea-board-'+id),head=ref('head');
   const row=label=>({eventId:IDEAS_EVENT,label,done:false,updatedAt:fs.serverTimestamp()});
   return {
@@ -29,7 +30,7 @@ export function createIdeasStore(fs,db,root){
       if(!revision||!Number.isInteger(count)||count<1||count>490)throw Error('invalid-header');
       const parts=Array.from({length:count},(_,i)=>labels.get(ref(i).id));
       if(parts.some(part=>!part||part.length>chunkSize))throw Error('incomplete');
-      return {revision,board:await decode(parts,gzip)};
+      const board=await decode(parts,gzip);cached={revision,parts};return {revision,board};
     },
     watchIdeas(onChange,onError){
       return fs.onSnapshot(head,{includeMetadataChanges:true},snap=>{
@@ -39,14 +40,20 @@ export function createIdeasStore(fs,db,root){
     },
     async writeIdeas(board,expected,revision,previous=null){
       const {parts,gzip}=await encode(board);
-      await fs.runTransaction(db,async tx=>{
+      const wrote=await fs.runTransaction(db,async tx=>{
         const current=await tx.get(head);
         const old=current.exists()?JSON.parse(current.data().label):{revision:'',count:0};
-        if(old.revision===revision)return;
+        if(old.revision===revision)return false;
         if(old.revision!==expected&&(!previous||old.revision!==previous))throw Error('conflict');
-        for(let i=0;i<Math.max(old.count,parts.length);i++)tx.set(ref(i),row(parts[i]||''));
+        const prior=cached?.revision===old.revision?cached.parts:null;
+        for(let i=0;i<Math.max(old.count,parts.length);i++){
+          if(prior&&prior[i]===parts[i])continue;
+          tx.set(ref(i),row(parts[i]||''));
+        }
         tx.set(head,row(JSON.stringify({revision,count:parts.length,gzip})));
+        return true;
       });
+      cached=wrote?{revision,parts}:null;
     }
   };
 }

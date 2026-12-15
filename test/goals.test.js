@@ -26,15 +26,13 @@ test('all reflection groups default to medium and save ratings separately from t
    group.querySelector('.trait-new').value='연습';
    group.querySelector('form').onsubmit({preventDefault(){}});
    const picker=()=>group.querySelector('.trait-level');
-   assert.deepEqual([...picker().querySelectorAll('option')].map(o=>o.value),['상','중','하']);
+   assert.deepEqual([...picker().querySelectorAll('button')].map(o=>o.textContent),['★','★','☆']);
    assert.equal(picker().dataset.level,'중');
    const key=group.querySelector('.trait-row').dataset.key;
    await h.ui.flush();
    const before=h.writes.length;
    for(const level of ['상','하','중']){
-    const select=picker();
-    for(const option of select.querySelectorAll('option'))option.selected=option.value===level;
-    select.onchange();
+    picker().children[['하','중','상'].indexOf(level)].click();
     await h.ui.flush();
     assert.equal(picker().dataset.level,level);
     assert.equal(h.writes.at(-1).key,key.replace('trait-','trait-level-'));
@@ -74,4 +72,23 @@ test('level storage uses the approved groups and rejects malformed keys',async()
  await store.saveGoal('trait-level-improve-abc','하');
  await assert.rejects(store.saveGoal('trait-level-unknown-a','중'));
  await assert.rejects(store.saveGoal('trait-level-likes-../b','중'));
+});
+
+test('ratings sort high first and grip moves stay within ties',()=>{
+ const h=setup();
+ try{
+  const g=h.document.querySelector('.goals-likes');
+  for(const t of ['a','b','c','d']){
+   g.querySelector('.trait-new').value=t;
+   g.querySelector('form').onsubmit({preventDefault(){}});
+  }
+  const order=()=>[...g.querySelectorAll('.trait-chip')].map(c=>c.textContent).join('');
+  g.querySelectorAll('.trait-level')[0].children[0].click();
+  g.querySelectorAll('.trait-level')[2].children[2].click();
+  assert.equal(order(),'dbca');
+  const up=i=>g.querySelectorAll('.trait-grip')[i].onkeydown({key:'ArrowUp',preventDefault(){}});
+  up(2);assert.equal(order(),'dcba');
+  up(1);assert.equal(order(),'dcba');
+  up(3);assert.equal(order(),'dcba');
+ }finally{h.ui.close();}
 });

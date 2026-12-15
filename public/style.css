@@ -456,22 +456,13 @@ html[data-private-locked="true"] .shell,html[data-people-locked="true"] .people-
 /* Grip-based ordering: geometry stays fixed until the drop commits. */
 .personal-goals .trait-grip{flex:none;align-self:center;border:0;background:transparent;color:var(--goal-accent);opacity:.55;font-size:20px;line-height:1;padding:7px 2px;cursor:grab;touch-action:none;user-select:none;min-width:18px}.personal-goals .trait-grip:hover{opacity:1}.personal-goals .trait-grip:active{cursor:grabbing}.trait-row{position:relative}.trait-row.trait-dragging{z-index:3;opacity:.8;pointer-events:none}.trait-row.trait-dragging .trait-grip{pointer-events:auto;cursor:grabbing}.trait-row.trait-drop-before{box-shadow:0 -2px 0 var(--goal-accent)}.trait-row.trait-drop-after{box-shadow:0 2px 0 var(--goal-accent)}
 
-/* Keep the rating separate from the drag handle and the detail button. */
-.personal-goals .trait-level{
-  box-sizing:border-box;flex:0 0 43px;min-width:0;width:43px;height:32px;
-  appearance:none;cursor:pointer;font:inherit;font-size:12px;font-weight:650;
-  line-height:1.25;text-align:center;text-align-last:center;padding:0 15px 0 5px;
-  color:#4e5f74;border:1px solid var(--goal-edge);border-radius:9px;
-  background-color:#ffffffb8;
-  background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
-  background-position:right 10px center,right 6px center;background-size:4px 4px;background-repeat:no-repeat;
-}
-.personal-goals .trait-level[data-level="상"]{background-color:var(--trait-hover);color:#24364b;border-color:var(--goal-accent)}
-.personal-goals .trait-level[data-level="하"]{background-color:transparent;color:#5b687c;border-style:dashed}
-.personal-goals .trait-level:hover{border-color:var(--goal-accent)}
-.personal-goals .trait-level:focus-visible{outline:2px solid var(--goal-accent);outline-offset:1px}
-.personal-goals .trait-level:disabled{opacity:.55;cursor:default}
+/* Three independent star targets next to each trait. */
+.personal-goals .trait-level{display:flex;flex:none;align-items:center;gap:0}
+.personal-goals .trait-level .trait-star{display:grid;place-items:center;width:20px;min-width:0;height:34px;padding:0;border:0;box-shadow:none;background:transparent;color:#b27a18;font:18px/1 Arial,sans-serif;cursor:pointer;border-radius:5px}
+.personal-goals .trait-star[aria-pressed=true]~.trait-star{color:#8a8f9c}
+.personal-goals .trait-level .trait-star:hover{background:#f7e9cc;color:#895403}
+.personal-goals .trait-star:focus-visible{outline:2px solid var(--goal-accent)}
 .personal-goals .trait-level-retry{background:transparent;color:#814252;text-decoration:underline;padding:4px 7px;border:0}
-@media(max-width:620px){.personal-goals .trait-level{font-size:16px;height:36px;flex-basis:44px;width:44px}}
-@media(forced-colors:active){.personal-goals .trait-level{appearance:auto;background-image:none;padding:0}}
-@media(max-width:700px){.personal-goals .goals-reflections{grid-template-columns:minmax(0,1fr)}}
+.personal-goals .trait-row .trait-chip{word-break:keep-all;overflow-wrap:anywhere}
+@media(pointer:coarse){.personal-goals .trait-level .trait-star{width:25px;height:40px;font-size:20px}}
+@media(max-width:800px){.personal-goals .goals-reflections{grid-template-columns:minmax(0,1fr)}}

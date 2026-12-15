@@ -68,7 +68,7 @@ header button.logo{white-space:nowrap;flex-shrink:0}
 </style></head>
 <body>
 <header><button class="logo" onclick="home()"><svg viewBox="0 0 36 36" style="color:#3459d3;stroke-width:2.8"><path d="M8 10 18 19 28 8M18 19l7 10"/><g fill="#fff"><circle cx="8" cy="10" r="4"/><circle cx="28" cy="8" r="4"/><circle cx="25" cy="29" r="4"/></g><circle cx="18" cy="19" r="5" fill="currentColor"/></svg>Idea Archieve</button><div class="capture"><svg viewBox="0 0 24 24"><path d="m4 16-1 5 5-1L21 7l-4-4zM14 6l4 4"/></svg><select id="domainQuick" aria-label="생각을 기록할 분야"><option value="">자동</option></select><textarea class="grow" rows="1" id="quick" placeholder="생각이나 할 일 한 줄 · 예) 내일 오후 3시 미팅" aria-label="아이디어 입력" enterkeyhint="send"></textarea><button class="black" id="add" onclick="capture()">추가 ↵</button></div>
-<div class="tools"><div class="search row"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="query" type="search" aria-label="아이디어 검색" placeholder="검색"><kbd>Ctrl K</kbd></div><details id="settings"><summary aria-label="설정과 백업">•••</summary><div class="pop"><button onclick="setupAI()">기기 내 AI 설정</button><button id="model" onclick="setupAI()">기본 자동 분류</button><button onclick="backup()">백업 다운로드</button><button onclick="$('file').click()">백업 불러오기</button><button onclick="$('help').showModal();$('settings').open=false">사용법과 단축키</button><p class="muted" id="storage">이 브라우저에 저장됩니다.</p></div></details><input hidden id="file" type="file" accept=".json"></div></header><div id="journey"><div id="steps" aria-label="GTD 다섯 단계"></div><div class="row" id="guide"><span id="direction"></span><button id="forward"></button></div></div>
+<div class="tools"><div class="search row"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="query" type="search" aria-label="아이디어 검색" placeholder="검색"><kbd>Ctrl K</kbd></div><details id="settings"><summary aria-label="설정과 백업">•••</summary><div class="pop"><button onclick="setupAI()">기기 내 AI 설정</button><button id="model" onclick="setupAI()">기본 자동 분류</button><button onclick="backup()">백업 다운로드</button><button onclick="$('file').click()">백업 불러오기</button><button onclick="$('help').showModal();$('settings').open=false">사용법과 단축키</button><p class="muted" id="storage">로그인한 계정에 자동 저장됩니다.</p></div></details><input hidden id="file" type="file" accept=".json"></div></header><div id="journey"><div id="steps" aria-label="GTD 다섯 단계"></div><div class="row" id="guide"><span id="direction"></span><button id="forward"></button></div></div>
 <main><div class="row" hidden></div><div id="bar"><nav id="nav"></nav><div id="tagBar" aria-label="태그 필터"></div><button id="back" hidden onclick="drill(-1)">← 전체 지도</button><div id="grouping"><button id="priority" onclick="regroup(false)">GTD</button><button id="themes" onclick="regroup(true)">주제별</button></div></div><div class="row" hidden><h1 id="heading" class="grow">생각 노트</h1><span class="muted who" id="date"></span></div>
 <section id="gView" hidden></section><div id="allTabs" hidden></div><div id="reply" hidden></div><div class="columns" id="notes"><section><div class="filters" id="filters"></div><div class="row sort"><select class="flat" id="topic" aria-label="분야"></select><select class="flat" id="order" aria-label="정렬"><option>최근 기록순</option><option>우선순위순</option><option>오래된 순</option></select></div><div id="entries"></div></section>
 <aside id="side"><div class="paper"><h2>지금 추천하는 한 가지</h2><svg class="plane" viewBox="0 0 120 68"><path d="M3 50C28 62 54 38 38 34S29 65 77 29" stroke-dasharray="3 5"/><path fill="#fff9db" d="M63 19 112 4 97 42 84 30 76 37 77 25Z"/><path d="m77 25 35-21-28 26m-8 7 5-9 31-24"/></svg><div id="focus"></div></div><div id="later"></div></aside></div>
@@ -92,9 +92,16 @@ header button.logo{white-space:nowrap;flex-shrink:0}
 <script>
 
 const seed=[]
-const scopedStorage={prefix:'ideas:IDEA_SCOPE_HERE:',
- getItem(k){return localStorage.getItem(this.prefix+k)},
- setItem(k,v){localStorage.setItem(this.prefix+k,v)}
+const session=window.frameElement.ideaSession
+const scopedStorage={
+ getItem(k){
+  if(k==='bank-ai')return localStorage.getItem(k)
+  return JSON.stringify(session.board[{'idea-bank-1':'items','idea-domains-v1':'domains','idea-board-positions-v1':'positions','idea-review-v1':'review'}[k]])
+ },
+ setItem(k,v){
+  if(k==='bank-ai'){localStorage.setItem(k,v);return}
+  if(k==='idea-review-v1'){session.board.review=JSON.parse(v);persist()}
+ }
 }
 const $=id=>document.getElementById(id),esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const key='idea-bank-1',names=['다음 행동','프로젝트','수집함','일정','언젠가','자료실','대기 중'],timing=names,stageOf=a=>a.c,colors=['#ea7453','#249c80','#8463d7','#4d85de','#bd8e35','#89756a','#d86091']
@@ -331,8 +338,8 @@ for(let [b] of [...scores].sort((x,y)=>y[1]-x[1]).slice(0,2))join(a,b)
 }
 function signature(a){return JSON.stringify([a.t,a.m,a.answer,a.review,a.day,a.clock,a.dateType])}
 const clean=()=>data.map(({edges,h,proposal,...a})=>a)
-function persist(){try{scopedStorage.setItem(boardKey,JSON.stringify(framePositions));scopedStorage.setItem(dKey,JSON.stringify(extra));scopedStorage.setItem(key,JSON.stringify(clean()));storageOK=true}catch{storageOK=false;$('storage').textContent='저장 실패 · 백업을 받아주세요.'}}
-function commit(){analyze();persist();render();if(!storageOK)notify('브라우저 저장 실패 · 백업을 받아주세요')}
+function persist(){try{session.save({items:clean(),domains:extra,positions:framePositions,review:session.board.review||{}});storageOK=true}catch{storageOK=false;$('storage').textContent='저장 실패 · 백업을 받아주세요.'}}
+function commit(){analyze();persist();render();if(!storageOK)notify('계정 저장 실패 · 백업을 받아주세요')}
 function notify(msg,fn){clearTimeout(timer);$('toast').hidden=false;$('msg').textContent=msg;$('undo').hidden=!fn;$('undo').onclick=()=>{$('toast').hidden=true;fn?.()};timer=setTimeout(()=>$('toast').hidden=true,6500)}
 const active=()=>data.filter(a=>!a.d),rank=()=>active().filter(a=>!a.snooze||a.snooze<=today()).sort((a,b)=>b.h.score-a.h.score)
 const next=a=>a.s||a.h.step
@@ -694,7 +701,7 @@ batch.forEach(a=>{makeIdea(a);if(phase===0&&$('domainQuick').value)a.domain=$('d
 if(storageOK)notify(batch.length===1?names[batch[0].c]+'에 추가했어요':batch.length+'개 수집했어요',()=>{data=data.filter(a=>!batch.includes(a));answerId=null;commit()})
 batch.forEach(runAI)
 }
-function resize(){let el=$('quick');el.style.height='28px';el.style.height=Math.min(el.scrollHeight||28,140)+'px';let n=el.value.split('\n').filter(t=>t.trim()).length;$('add').textContent=(n>1?n+'개 ':'')+'추가 ↵';try{sessionStorage.setItem('idea-draft',el.value)}catch{}}
+function resize(){let el=$('quick');el.style.height='28px';el.style.height=Math.min(el.scrollHeight||28,140)+'px';let n=el.value.split('\n').filter(t=>t.trim()).length;$('add').textContent=(n>1?n+'개 ':'')+'추가 ↵';}
 $('quick').oninput=resize;$('quick').onkeydown=e=>{if(e.isComposing||e.keyCode===229)return;if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();capture()}if(e.key==='Escape')e.target.blur()}
 $('query').oninput=()=>{focusGroup=-1;filter=-1;$('topic').value='';render()}
 $('topic').onchange=$('order').onchange=render
@@ -1334,6 +1341,6 @@ let draft=$('ans'+answerId);let value=draft?.value,was=draft&&document.activeEle
 $('model').textContent='기기 내 AI'
 }catch{$('model').textContent='기본 분류 적용'}
 })}
-try{$('quick').value=sessionStorage.getItem('idea-draft')||''}catch{}
-resize();analyze();if(storageOK)persist();render();checkAI(true);if(innerWidth>760)$('quick').focus()
+
+resize();analyze();render();checkAI(true);if(innerWidth>760)$('quick').focus()
 </script></body></html>

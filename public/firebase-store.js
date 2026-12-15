@@ -28,6 +28,7 @@ export async function prepareStore(config){
   const offCategories=fs.onSnapshot(fs.query(fs.collection(db,...root,'categories'),fs.limit(50)),snapshot=>{categories=snapshot.docs.map(doc=>({...doc.data(),id:doc.id}));report();},onError);
   const pendingCompletion=new Set();let activeDay='',offTodos=()=>{};function insertLocalTodo(todo,ids){if(activeDay!==todo.date)return;const order=new Map(ids.map((id,i)=>[id,i]));todos=[...todos.filter(item=>item.id!==todo.id),todo].map(item=>order.has(item.id)?{...item,order:order.get(item.id)}:item);report();}
   return {
+    ideaUserId:user.uid,
     ...createGoalsStore(fs,db,root),
     ...createVaultStore(fs,db,root,accessToken,{getIdToken:()=>session.currentUser.getIdToken(true)}),
     save:async contact=>{const {id,...data}=contact;if(!data.tags?.length)delete data.tags;if(!data.intro)delete data.intro;if(!data.birthday)delete data.birthday;await fs.setDoc(fs.doc(db,...root,'contacts',id),{...data,updatedAt:fs.serverTimestamp()});},

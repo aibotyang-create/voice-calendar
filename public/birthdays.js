@@ -18,3 +18,5 @@ export function createBirthdayCalendarSync({request,getScope,onChanged=()=>{},on
  async function drain(){if(running)return;running=true;try{while(pending){const job=pending;pending=null;try{await run(job)}catch(error){loaded=false;if(getScope()===job.scope)onError(error)}}}finally{running=false}}
  return {update(contacts){const active=getScope();if(!active)return;const copy=contacts.map(c=>({...c})),key=copy.map(signature).sort().join('|');if(scope===active&&last===key)return;pending={scope:active,contacts:copy,key};return drain();}};
 }
+
+export function birthdayContacts(contacts,date=seoulDay(Date.now())){if(!/^20\d{2}-\d{2}-\d{2}$/.test(date))return [];const year=Number(date.slice(0,4));return contacts.filter(contact=>{if(contact.archived||!(Number(contact.strength)>=3)||!String(contact.name||'').trim())return false;const birth=parseBirthday(contact.birthday);if(!birth)return false;const day=birth.month===2&&birth.day===29?new Date(Date.UTC(year,2,0)).getUTCDate():birth.day;return date.slice(5)===String(birth.month).padStart(2,'0')+'-'+String(day).padStart(2,'0');}).sort((a,b)=>Number(b.strength)-Number(a.strength)||a.name.localeCompare(b.name,'ko'));}

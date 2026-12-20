@@ -1,3 +1,4 @@
+import {createGratitudeStore,GRATITUDE_EVENT} from './daily-gratitude.js';
 import {createIdeasStore,IDEAS_EVENT} from './idea-store.js';
 import {createGoalsStore,GOALS_EVENT} from './goals-store.js';
 import {createTodoPriorities,TODO_PRIORITY_EVENT} from './todo-priority.js';
@@ -25,12 +26,13 @@ export async function prepareStore(config){
   const report=()=>onData(contacts,tasks,categories,todos,{contactsLoaded});
   const priorities=createTodoPriorities(fs,db,root,{onChange:report,onError});
   const offContacts=fs.onSnapshot(fs.query(fs.collection(db,...root,'contacts'),fs.limit(500)),snapshot=>{contactsLoaded=true;contacts=snapshot.docs.map(doc=>({...doc.data(),id:doc.id}));report();},onError);
-  const offTasks=fs.onSnapshot(fs.query(fs.collection(db,...root,'tasks'),fs.where('eventId','not-in',[TODO_PRIORITY_EVENT,GOALS_EVENT,IDEAS_EVENT]),fs.limit(1000)),snapshot=>{tasks=snapshot.docs.map(doc=>({...doc.data(),id:doc.id})).filter(task=>task.eventId!==TODO_PRIORITY_EVENT);report();},onError);
+  const offTasks=fs.onSnapshot(fs.query(fs.collection(db,...root,'tasks'),fs.where('eventId','not-in',[TODO_PRIORITY_EVENT,GOALS_EVENT,IDEAS_EVENT,GRATITUDE_EVENT]),fs.limit(1000)),snapshot=>{tasks=snapshot.docs.map(doc=>({...doc.data(),id:doc.id})).filter(task=>task.eventId!==TODO_PRIORITY_EVENT);report();},onError);
   const offCategories=fs.onSnapshot(fs.query(fs.collection(db,...root,'categories'),fs.limit(50)),snapshot=>{categories=snapshot.docs.map(doc=>({...doc.data(),id:doc.id}));report();},onError);
   const pendingCompletion=new Set();let activeDay='',offTodos=()=>{};function insertLocalTodo(todo,ids){if(activeDay!==todo.date)return;const order=new Map(ids.map((id,i)=>[id,i]));todos=[...todos.filter(item=>item.id!==todo.id),todo].map(item=>order.has(item.id)?{...item,order:order.get(item.id)}:item);report();}
   return {
     ideaUserId:user.uid,
     ...createIdeasStore(fs,db,root),
+    ...createGratitudeStore(fs,db,root),
     ...createGoalsStore(fs,db,root),
     ...createVaultStore(fs,db,root,accessToken,{getIdToken:()=>session.currentUser.getIdToken(true)}),
     save:async contact=>{const {id,...data}=contact;if(!data.tags?.length)delete data.tags;if(!data.intro)delete data.intro;if(!data.birthday)delete data.birthday;await fs.setDoc(fs.doc(db,...root,'contacts',id),{...data,updatedAt:fs.serverTimestamp()});},

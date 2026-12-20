@@ -1,3 +1,4 @@
+import {initDailySchedule} from './daily-schedule.js';
 import {initDailyGratitude} from './daily-gratitude.js';
 import {initGoals} from './goals.js';
 import {initDailyExpenses} from './daily-expenses.js';
@@ -19,7 +20,7 @@ import {renderNetwork,filterNetwork,clearNetworkFocus,applyNetworkFocus} from '.
 import {shiftedDay,insertTodoOrder} from './workspace-utils.js';
 import {bindVoiceInput} from './voice.js';
 const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
-export function initWorkspaceEnhancements({getData,openPerson,navigate,refreshUi,onQuickEvent,errorMessage}){
+export function initWorkspaceEnhancements({getData,googleApi,openPerson,navigate,refreshUi,onQuickEvent,errorMessage}){
   const $=id=>document.getElementById(id),today=()=>seoulDay(Date.now());
   let goals=null,planner=null,vault=null,taskCalendar=null,miniCalendar=null;
   let session=null,todayLoaded=false,todayTodos=[],offToday=()=>{},offNote=()=>{},offTalk=()=>{},noteDate='',noteDirty=false,noteTimer=null,noteRevision=0,notePending=null,noteFlight=null,personId='',todaySubscription='',currentPage='overview',quickMode='todo',quickHistory=[],quickId='',quickBusy=false,cameraStream=null,cardImage='',cardStarted=0,cardRevision=0,cardAbort=null,pendingConversation=null;
@@ -64,7 +65,8 @@ export function initWorkspaceEnhancements({getData,openPerson,navigate,refreshUi
   const layout=document.querySelector('.calendar-page-layout'),dayPanel=make('aside','calendar-day-panel card');dayPanel.append(document.querySelector('.agenda .agenda-list-heading'),$('eventList'));layout.append(dayPanel);
   const dateControls=document.querySelector('.todo-date-controls'),dateTabs=make('div','todo-date-tabs');dateControls.before(dateTabs);dateControls.classList.add('other-date-controls');let dateChoice='today';
   const miniHost=make('section');dateTabs.after(miniHost);
-  function updateDateTabs(){dateTabs.replaceChildren();for(const [key,label,offset]of [['yesterday','어제',-1],['today','오늘',0],['tomorrow','내일',1]]){const date=shiftedDay(today(),offset),weekday=new Intl.DateTimeFormat('ko-KR',{weekday:'short',timeZone:'Asia/Seoul'}).format(new Date(date+'T12:00:00+09:00')),button=make('button','date-tab',label+'('+weekday+')');button.type='button';button.classList.toggle('active',$('todoDate').value===date);button.onclick=()=>{dateChoice=key;$('todoDate').value=date;$('todoDate').onchange();};dateTabs.append(button);}miniCalendar?.render();}
+  const dailySchedule=initDailySchedule({host:miniHost,getData,getDate:()=>$('todoDate').value||today(),request:googleApi});
+  function updateDateTabs(){dailySchedule.render();dateTabs.replaceChildren();for(const [key,label,offset]of [['yesterday','어제',-1],['today','오늘',0],['tomorrow','내일',1]]){const date=shiftedDay(today(),offset),weekday=new Intl.DateTimeFormat('ko-KR',{weekday:'short',timeZone:'Asia/Seoul'}).format(new Date(date+'T12:00:00+09:00')),button=make('button','date-tab',label+'('+weekday+')');button.type='button';button.classList.toggle('active',$('todoDate').value===date);button.onclick=()=>{dateChoice=key;$('todoDate').value=date;$('todoDate').onchange();};dateTabs.append(button);}miniCalendar?.render();}
   dateControls.hidden=true;const previousDateChange=$('todoDate').onchange;$('todoDate').onchange=async()=>{const desired=$('todoDate').value;if(notePending||noteFlight){clearTimeout(noteTimer);await flushNote();if($('todoDate').value!==desired)return;if(notePending){$('todoDate').value=noteDate;updateDateTabs();return;}}previousDateChange();bindNote();updateDateTabs();taskCalendar?.selectDate(desired);};
   const selectTodoDate=async date=>{$('todoDate').value=date;await $('todoDate').onchange();};miniCalendar=miniTodoCalendar(miniHost,{value:()=>$('todoDate').value||today(),onSelect:selectTodoDate});taskCalendar=initTodoCalendar({getData,onSelectDate:selectTodoDate,errorMessage});updateDateTabs();
   const note=make('section','daily-note');note.innerHTML='<div class="agenda-heading"><h3 id="dailyNoteTitle">오늘 메모</h3><span id="dailyNoteState" role="status">인맥 저장소 연결 후 저장됩니다.</span></div><label class="sr-only" for="dailyNoteText">날짜별 메모장</label><textarea id="dailyNoteText" maxlength="10000" placeholder="생각나는 내용을 자유롭게 적어두세요. 자동으로 저장됩니다."></textarea>';document.querySelector('.notepad').append(note);const expenses=initDailyExpenses({host:note.parentElement,getData,getDate:()=>$('todoDate').value||today(),today,errorMessage});

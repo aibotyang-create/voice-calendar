@@ -1,0 +1,86 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {initGoals} from '../public/goals.js';
+import {watchDailyMemo} from '../public/daily-memo.js';
+import {createRichEditor} from '../public/rich-note.js';
+const {parseHTML}=await import(process.env.DOM_TEST_MODULE||'linkedom');
+
+test('goal snapshots and autosave acknowledgements preserve an ongoing middle-of-line composition',async()=>{
+ const {document,Event}=parseHTML('<main></main>');
+ globalThis.document=document;
+ let emit,ack;
+ const writes=[],values={'month-2026-12':'다음 계획'};
+ const store={watchGoals(cb){emit=cb;cb(values);return ()=>{};},saveGoal(key,text){
+  writes.push([key,text]);return new Promise(resolve=>{ack=resolve;});
+ }};
+ const ui=initGoals({host:document.querySelector('main'),getData:()=>({store}),today:()=> '2026-12-07',delay:100000});
+ try{
+  const box=document.querySelector('.is-current-month'),editor=box.querySelector('.goal-input');
+  box.querySelector('.goal-edit').click();
+  const text=editor.firstChild;
+  let editableWrites=0;
+  const set=editor.setAttribute.bind(editor);
+  editor.setAttribute=(name,value)=>{if(name==='contenteditable')editableWrites++;set(name,value);};
+  text.nodeValue='다음 주 계획';
+  editor.dispatchEvent(new Event('input'));
+  const pending=ui.flush();
+  text.nodeValue='다음 주 ㅎ계획';
+  editor.dispatchEvent(new Event('compositionstart'));
+  ack();
+  await pending;
+  emit(values);
+  ui.render();
+  assert.equal(editor.firstChild,text);
+  assert.equal(editor.value,'다음 주 ㅎ계획');
+  assert.equal(editableWrites,0);
+  text.nodeValue='다음 주 한글 계획';
+  editor.dispatchEvent(new Event('compositionend'));
+  const final=ui.flush();ack();await final;
+  assert.deepEqual(writes.at(-1),['month-2026-12','다음 주 한글 계획']);
+ }finally{ui.close();}
+});
+
+test('daily memo defers snapshots while typing, applies idle updates and ignores the previous binding',async()=>{
+ const {document,Event}=parseHTML('<main></main>');globalThis.document=document;
+ const editor=createRichEditor({checkboxes:true,maxLength:10000});document.querySelector('main').append(editor);
+ let dirty=false,focused=null;
+ Object.defineProperty(document,'activeElement',{get:()=>focused});
+ editor.oninput=()=>{dirty=true;};
+ const watchers=[];
+ const store={watchNote(date,cb){watchers.push(cb);return ()=>{};}};
+ const bind=date=>watchDailyMemo({editor,store,date,isDirty:()=>dirty,onLoaded(){},onError:assert.fail});
+ const stop=bind('2026-12-07'),emit=watchers[0];
+ emit('오후 계획');
+ focused=editor;
+ const text=editor.firstChild;
+ text.nodeValue='오후 ㅎ계획';
+ editor.dispatchEvent(new Event('compositionstart'));
+ emit('이전 저장본');
+ assert.equal(editor.firstChild,text);
+ assert.equal(editor.value,'오후 ㅎ계획');
+ text.nodeValue='오후 회의 계획';
+ editor.dispatchEvent(new Event('compositionend'));
+ dirty=false;
+ focused=null;
+ editor.dispatchEvent(new Event('focusout'));
+ await Promise.resolve();
+ assert.equal(editor.value,'오후 회의 계획');
+ focused=editor;
+ emit('다른 탭의 첫 수정');
+ emit('다른 탭의 최신 수정');
+ assert.equal(editor.firstChild,text);
+ focused=null;
+ editor.dispatchEvent(new Event('focusout'));
+ await Promise.resolve();
+ assert.equal(editor.value,'다른 탭의 최신 수정');
+ focused=editor;
+ emit('이전 날짜의 지연된 수정');
+ editor.dispatchEvent(new Event('focusout'));
+ stop();
+ const stopNext=bind('2026-12-08');focused=null;
+ watchers[1]('다음 날짜의 메모');
+ emit('이전 날짜의 늦은 응답');
+ await Promise.resolve();
+ assert.equal(editor.value,'다음 날짜의 메모');
+ stopNext();
+});

@@ -1,10 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fileInfo,validDay,archiveItems,validatePlan,validateDocument,relevantDocuments,compactContext} from '../public/vault-data.js';
+import {fileInfo,validDay,archiveItems,calendarDocumentsByDate,validatePlan,validateDocument,relevantDocuments,compactContext} from '../public/vault-data.js';
 import {createDriveFiles,driveFileId,DRIVE_SCOPE} from '../public/drive-files.js';
 import handler,{attachmentContent} from '../api/assistant.js';
 import {readFileSync} from 'node:fs';
 const action={kind:'document',title:'내일 미팅 아젠다',text:'내일 김민수와 미팅 아젠다 준비',date:'2026-11-08',contactId:'person-a',sourceIds:['doc-a']};
+test('calendar groups linked recordings with their notes while preserving standalone audio and archive access',()=>{
+  const audio={id:'audio',filename:'회의.m4a',mime:'audio/mp4',date:'2026-12-23',createdAt:1};
+  const standalone={...audio,id:'other'};
+  const pdf={...audio,id:'pdf',mime:'application/pdf'};
+  const note={id:'summary',source:'note',sourceIds:['audio','pdf'],date:'2026-12-24',createdAt:3};
+  const entries=[audio,standalone,pdf,note];
+  const calendar=calendarDocumentsByDate(entries);
+  assert.deepEqual(calendar.get(audio.date),[standalone,pdf]);
+  assert.deepEqual(calendar.get(note.date),[note]);
+  assert.ok(archiveItems(entries,audio.date).includes(audio));
+  assert.ok(calendarDocumentsByDate([audio,{...note,archived:true}]).get(audio.date).includes(audio));
+});
 test('보관함 날짜는 유효한 날짜만 허용하고 파일 크기·실행 가능한 형식을 제한한다',()=>{assert.ok(validDay('2026-11-08'));assert.ok(!validDay('2026-02-30'));assert.throws(()=>fileInfo({name:'script.html',size:1}));assert.throws(()=>fileInfo({name:'large.pdf',size:21*1024*1024}));assert.equal(fileInfo({name:'소개서.pdf',size:200}).mime,'application/pdf');assert.equal(archiveItems([{date:'2026-11-08',createdAt:2},{date:'2026-11-07',createdAt:1}],action.date).length,1);});
 test('추가 질문이 있으면 자동 저장 작업을 실행하지 않고 문서 생성 결과도 검증한다',()=>{assert.equal(validatePlan({summary:'준비',question:'',actions:[action]}).actions[0].kind,'document');assert.throws(()=>validatePlan({summary:'',question:'누구인가요?',actions:[action]}));assert.throws(()=>validatePlan({summary:'',question:'',actions:[{...action,kind:'delete'}]}));assert.throws(()=>validateDocument({title:'자료',content:'',date:action.date,sourceIds:[]}));assert.equal(validateDocument({title:'자료',content:'# 초안',date:action.date,sourceIds:['doc-a']}).date,action.date);});
 test('문서는 실제 인맥·날짜·선택한 자료로 찾고 큰 문맥을 제한한 사실을 표시한다',()=>{const items=[{id:'doc-a',title:'회사 소개서',filename:'intro.pdf',contactId:'person-a',date:'2026-10-01',createdAt:1},{id:'unrelated',title:'식단',filename:'food.pdf',date:'2026-01-01',createdAt:2}];assert.deepEqual(relevantDocuments(items,action).map(x=>x.id),['doc-a']);const context={documents:Array.from({length:10},()=>({content:'a'.repeat(5000)})),sources:[{content:'b'.repeat(50000)}]};const small=compactContext(context,25000);assert.ok(JSON.stringify(small).length<=25000);assert.equal(small.contextTruncated,true);assert.equal(context.sources[0].content.length,50000);});

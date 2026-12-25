@@ -6,3 +6,51 @@ test('Koin plans use distinct existing task records and stay outside member chec
 
 
 test('all three Koin plans preserve bold, italic and strike styling after save and view mode',async()=>{const {document}=parseHTML('<main></main>');globalThis.document=document;const writes=[],store={watchKoinPlan:(key,emit)=>{emit('기존 기록');return ()=>{};},saveKoinPlan:async(key,text)=>writes.push({key,text})},ui=initKoinPlans({host:document.querySelector('main'),getData:()=>({store}),delay:100000});try{for(const box of document.querySelectorAll('.koin-plan')){box.querySelector('.koin-plan-edit').click();const input=box.querySelector('.koin-plan-input');input.value=packNote([['서식 있는 목표',7]]);input.oninput();}await ui.flush();assert.deepEqual(writes.map(row=>row.key),['month','week','future']);for(const box of document.querySelectorAll('.koin-plan')){box.querySelector('.koin-plan-edit').click();assert.equal(box.querySelector('.koin-plan-reader strong').textContent,'서식 있는 목표');assert.equal(box.querySelector('.koin-plan-reader em').textContent,'서식 있는 목표');assert.equal(box.querySelector('.koin-plan-reader s').textContent,'서식 있는 목표');assert.equal(box.querySelector('.rich-note-toolbar').hidden,true);}}finally{ui.close();}});
+
+test('autosave echoes keep the live Koin editor intact during Korean composition',async()=>{
+ const {document,Event}=parseHTML('<main></main>');
+ globalThis.document=document;
+ const watches=new Map(),writes=[];
+ let acknowledge;
+ const store={
+  watchKoinPlan(key,emit){watches.set(key,emit);emit('목표 작성');return ()=>{};},
+  saveKoinPlan(key,text){writes.push(text);return new Promise(resolve=>{acknowledge=resolve;});}
+ };
+ const ui=initKoinPlans({host:document.querySelector('main'),getData:()=>({store}),delay:100000});
+ try{
+  const box=document.querySelector('.koin-plan-future'),edit=box.querySelector('.koin-plan-edit');
+  const input=box.querySelector('.koin-plan-input');
+  edit.click();
+  const node=input.firstChild;
+  const attributes=[];
+  const setAttribute=input.setAttribute.bind(input);
+  input.setAttribute=(key,value)=>{attributes.push(key);setAttribute(key,value);};
+  node.nodeValue='목표 새로 작성';
+  input.dispatchEvent(new Event('input'));
+  const pending=ui.flush();
+  node.nodeValue='목표 새로 ㅎ작성';
+  const partial=new Event('input');
+  Object.defineProperty(partial,'isComposing',{value:true});
+  input.dispatchEvent(partial);
+  acknowledge();
+  await pending;
+  watches.get('future')('목표 새로 작성');
+  assert.equal(input.firstChild,node);
+  assert.equal(input.value,'목표 새로 ㅎ작성');
+  assert.deepEqual(writes,['목표 새로 작성']);
+  assert.ok(!attributes.includes('contenteditable'));
+  node.nodeValue='목표 새로 한글 작성';
+  input.dispatchEvent(new Event('compositionend'));
+  const finished=ui.flush();
+  acknowledge();
+  await finished;
+  assert.deepEqual(writes,['목표 새로 작성','목표 새로 한글 작성']);
+  edit.click();
+  assert.equal(box.querySelector('.koin-plan-reader').textContent,writes.at(-1));
+  edit.click();
+  watches.get('future')('다른 탭에서 수정한 목표');
+  assert.equal(input.value,writes.at(-1));
+  edit.click();
+  assert.equal(box.querySelector('.koin-plan-reader').textContent,'다른 탭에서 수정한 목표');
+ }finally{ui.close();}
+});

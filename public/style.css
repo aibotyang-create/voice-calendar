@@ -477,3 +477,18 @@ html[data-private-locked="true"] .shell,html[data-people-locked="true"] .people-
 
 /* Daily memo supports the same formatting and persisted checkbox items. */
 .notepad .daily-note .daily-memo-editor{display:block;box-sizing:border-box;width:100%;min-height:240px;resize:vertical;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;border:0;border-radius:0;background:transparent;padding:12px 0;font:inherit;font-size:15px;line-height:1.85;color:#584a31;box-shadow:none}.notepad .daily-note .daily-memo-editor:focus{outline:0;border:0;box-shadow:none}.daily-note .rich-note-toolbar{display:flex;gap:5px;align-items:center;margin:10px 0 4px}.daily-note .rich-note-toolbar button{display:grid;place-items:center;width:29px;height:28px;padding:0;font:inherit;font-size:13px;background:#fffdf6;border:1px solid #eadfbf;border-radius:7px;color:#957b47;box-shadow:none}.daily-note .rich-note-toolbar button:hover{background:#f7edcf}.rich-note-underline{text-decoration:underline}.rich-note-editor u,.goal-reader u,.koin-plan-reader u{text-decoration:underline}.daily-memo-editor strong,.daily-memo-editor b{font-weight:750}.daily-memo-editor em,.daily-memo-editor i{font-style:italic}.daily-memo-editor s,.daily-memo-editor strike{text-decoration:line-through}.rich-note-check-wrap{display:inline-block;vertical-align:baseline;margin-right:4px;line-height:1}.rich-note-editor .rich-note-check{appearance:auto;display:inline-block;width:14px;height:14px;min-width:0;padding:0;margin:0 2px 0 0;vertical-align:middle;accent-color:#b39545;cursor:pointer;box-shadow:none;border-radius:3px}.daily-memo-editor[data-empty=true]:before{color:#b4a688}.daily-note .rich-note-toolbar button:disabled{opacity:.5}@media(max-width:700px){.notepad .daily-note .daily-memo-editor{font-size:16px}}
+
+.vault-view #noteDelete{
+  min-height:36px;
+  padding:7px 16px;
+  border:1px solid #b42330;
+  border-radius:8px;
+  background:#bb2535;
+  color:#fff!important;
+  font-size:14px;
+  font-weight:700;
+}
+.vault-view #noteDelete:hover{background:#9f1b2a}
+.vault-view #noteDelete:focus-visible{outline:3px solid #e78992;outline-offset:2px}
+.vault-view #noteDelete:disabled{opacity:.65}
+.vault-view .vault-editing .vault-calendar{cursor:pointer}

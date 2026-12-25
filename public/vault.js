@@ -23,6 +23,11 @@ export function initVault({openPerson,getData,onQuickEvent,refreshUi,navigate,er
   const collapse=()=>{layout.classList.remove('vault-editing');layout.querySelector('.vault-notebook').hidden=false;right.hidden=false;editorControls.hidden=true;};
   const notebook=initNotebook({getRelatedDocuments:()=>documents,onExpand:expand,host:layout,getData,today,activeDay:()=>activeDay,navigate,onSaved:entry=>{selectDay(entry.date);renderFiles();},onDeleted:id=>{documents=documents.filter(d=>d.id!==id);selected.delete(id);renderMonth();renderFiles();},onAnalyze:analyzeNote,errorMessage,markdown});
   const notebookPanel=layout.querySelector('.vault-notebook');notebookPanel.prepend(editorControls);notebookPanel.addEventListener('pointerdown',event=>{if(!event.target.closest('#vaultBack,.recording-attachments'))expand();});notebookPanel.addEventListener('focusin',event=>{if(!event.target.closest('#vaultBack'))expand();});back.onclick=()=>{collapse();$('vaultNewNote').focus();};
+  const archiveCalendar=right.querySelector('.vault-calendar');
+  archiveCalendar.addEventListener('click',event=>{
+    if(event.target.closest('.vault-date-title,#vaultNewNote'))return;
+    if(layout.classList.contains('vault-editing'))collapse();
+  });
   const audioImport=initAudioImport({host:notebookPanel,getData,date:()=>$('noteDate').value||activeDay,contactId:()=>$('noteContact').value||'',onSaved:entry=>{documents=[...documents.filter(d=>d.id!==entry.id),entry];renderMonth();renderFiles();},onOpen:entry=>notebook.open(entry)});notebookPanel.addEventListener('paste',event=>{const file=[...(event.clipboardData?.files||[])].find(isRecordingSource);if(file){event.preventDefault();event.stopImmediatePropagation();audioImport.load(file);}},true);
 
   const newNote=el('button','primary','＋ 새 노트 작성');newNote.type='button';newNote.id='vaultNewNote';newNote.onclick=()=>notebook.newNote();layout.querySelector('.vault-calendar .agenda-heading').append(newNote);collapse();
